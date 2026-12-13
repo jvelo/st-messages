@@ -1,4 +1,4 @@
-import { Contact } from "@/features/api/gen";
+import { Contact, useAddressBookAddContact } from "@/features/api/gen";
 import { Button, IconSize, IconType, UserAvatar } from "@gouvfr-lasuite/ui-components";
 import { Icon } from "@/features/ui/components/icon";
 import { Popover, PopoverProps } from "react-aria-components";
@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import clsx from "clsx";
 import { handle } from "@/features/utils/errors";
 import MailHelper from "@/features/utils/mail-helper";
+import { useConfig } from "@/features/providers/config";
+import { addToast, ToasterItem } from "@/features/ui/components/toaster";
 import type { ContactChipDeliveryStatus, ContactChipDeliveryAction } from "./index";
 
 type ContactPopoverProps = PopoverProps & {
@@ -14,6 +16,8 @@ type ContactPopoverProps = PopoverProps & {
     senderUserName?: string | null;
     deliveryStatus?: ContactChipDeliveryStatus;
     deliveryActions?: ContactChipDeliveryAction[];
+    // The address of the user, not to be added to their own contacts.
+    isUser?: boolean;
 };
 
 type StatusVariant = 'error' | 'warning' | 'neutral';
@@ -35,9 +39,11 @@ const getStatusConfig = (
     }
 };
 
-export const ContactPopover = ({ contact, senderUserName, deliveryStatus, deliveryActions, ...popoverProps }: ContactPopoverProps) => {
+export const ContactPopover = ({ contact, senderUserName, deliveryStatus, deliveryActions, isUser = false, ...popoverProps }: ContactPopoverProps) => {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
+    // Kept here, mounted with the chip, to outlive a closing of the popover.
+    const [isInContacts, setIsInContacts] = useState(false);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -78,6 +84,13 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
                         </button>
                     </div>
                 </div>
+                {!isUser && (
+                    <AddToContactsButton
+                        contact={contact}
+                        isInContacts={isInContacts}
+                        onAdded={() => setIsInContacts(true)}
+                    />
+                )}
                 {senderUserName && (
                     <div className="contact-popover__sender-user">
                         <Icon name="person" type={IconType.FILLED} size={IconSize.SMALL} className="contact-popover__sender-user-icon" />
@@ -122,5 +135,67 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
                 )}
             </div>
         </Popover>
+    );
+};
+
+type AddToContactsButtonProps = {
+    contact: Pick<Contact, "name" | "email">;
+    isInContacts: boolean;
+    onAdded: () => void;
+};
+
+/**
+ * Adds an address to the personal contacts of whoever clicks, from any
+ * mailbox. Only mounted with the open popover, not with every chip of a
+ * thread.
+ */
+const AddToContactsButton = ({ contact, isInContacts, onAdded }: AddToContactsButtonProps) => {
+    const { t } = useTranslation();
+    const config = useConfig();
+    const addContactMutation = useAddressBookAddContact({
+        mutation: {
+            onSuccess: (response) => {
+                onAdded();
+                addToast(
+                    <ToasterItem type="info">
+                        <span>
+                            {response.status === 201
+                                ? t("{{email}} added to your contacts.", { email: contact.email })
+                                : t("{{email}} is already in your contacts.", { email: contact.email })}
+                        </span>
+                    </ToasterItem>
+                );
+            },
+            onError: () => {
+                addToast(
+                    <ToasterItem type="error">
+                        <span>{t("{{email}} could not be added to your contacts.", { email: contact.email })}</span>
+                    </ToasterItem>
+                );
+            },
+        },
+    });
+
+    if (!config.CONTACTS_ENABLED) return null;
+
+    return (
+        <div className="contact-popover__actions">
+            <Button
+                size="small"
+                color="neutral"
+                variant="secondary"
+                icon={<Icon name={isInContacts ? "check" : "person_add"} type={IconType.OUTLINED} size={IconSize.SMALL} />}
+                disabled={isInContacts || addContactMutation.isPending}
+                onClick={() => addContactMutation.mutate({
+                    data: {
+                        email: contact.email,
+                        // A name made of the address would only hide it in Contacts.
+                        name: MailHelper.isNameMadeUp(contact.name, contact.email) ? "" : (contact.name ?? ""),
+                    },
+                })}
+            >
+                {isInContacts ? t("In your contacts") : t("Add to contacts")}
+            </Button>
+        </div>
     );
 };

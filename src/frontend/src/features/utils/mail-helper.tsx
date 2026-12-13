@@ -404,6 +404,17 @@ class MailHelper {
     }
 
     /**
+     * Whether `name` says nothing the address does not already say: none,
+     * the address itself, or its local part (contacts used to be named so).
+     */
+    static isNameMadeUp(name: string | null | undefined, email: string): boolean {
+        const folded = this.asciiLower((name ?? "").trim());
+        return !folded
+            || folded === this.asciiLower(email.trim())
+            || folded === this.asciiLower(this.splitEmail(email.trim())?.[0] ?? "");
+    }
+
+    /**
      * The spelling of an address shared by all the spellings `isSameAddress`
      * deems the same: a key to look addresses up by.
      */

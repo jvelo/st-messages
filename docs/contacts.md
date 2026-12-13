@@ -58,6 +58,18 @@ every recipient sees, the composer suggests moving them to Bcc, whatever
 brought them there: a group, a pasted list, addresses typed one by one.
 Nothing moves without the user.
 
+## Adding an address to the contacts
+
+The popover of an address in a thread offers "Add to contacts" when Contacts
+is configured, except on the user's own address. The address goes to the
+personal contacts of whoever clicks, whatever mailbox the thread belongs to,
+with the name the mailbox knows it by, unless that name is only made of the
+address. Contacts tells when the address already was in the user's contacts,
+and the user is told so.
+
+The popover does not ask Contacts beforehand whether the address is already
+there: it learns it by adding it.
+
 ## Authentication
 
 `CONTACTS_AUTH_MODE` selects how Messages calls Contacts. Both modes sit behind

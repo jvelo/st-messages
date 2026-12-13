@@ -172,6 +172,12 @@
     }
 }
 
+.contact-popover__actions {
+    display: flex;
+    border-top: 1px solid var(--c--contextuals--border--surface--primary);
+    padding-top: var(--c--globals--spacings--xs);
+}
+
 // Sender user section (shown for shared mailbox messages)
 .contact-popover__sender-user {
     display: flex;

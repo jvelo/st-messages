@@ -78,6 +78,7 @@ export const ContactChip = ({ contact, status, displayOnlyEmail = false, display
                 onOpenChange={setIsPopoverOpen}
                 deliveryStatus={deliveryStatusInfo}
                 deliveryActions={deliveryActions}
+                isUser={isUser}
             />
         </div>
     );
