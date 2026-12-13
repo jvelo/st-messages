@@ -716,7 +716,7 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/ContactSuggestion"
+                                        "$ref": "#/components/schemas/CorrespondentSuggestion"
                                     }
                                 }
                             }
@@ -753,7 +753,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Contact"
+                                    "$ref": "#/components/schemas/Correspondent"
                                 }
                             }
                         },
@@ -790,12 +790,12 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedContactSuggestionUpdateRequest"
+                                "$ref": "#/components/schemas/PatchedCorrespondentSuggestionUpdateRequest"
                             }
                         },
                         "multipart/form-data": {
                             "schema": {
-                                "$ref": "#/components/schemas/PatchedContactSuggestionUpdateRequest"
+                                "$ref": "#/components/schemas/PatchedCorrespondentSuggestionUpdateRequest"
                             }
                         }
                     }
@@ -810,7 +810,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/ContactSuggestion"
+                                    "$ref": "#/components/schemas/CorrespondentSuggestion"
                                 }
                             }
                         },
@@ -9008,9 +9008,9 @@
                     "type"
                 ]
             },
-            "Contact": {
+            "Correspondent": {
                 "type": "object",
-                "description": "Serialize contacts.",
+                "description": "Serialize the correspondents of a mailbox.",
                 "properties": {
                     "id": {
                         "type": "string",
@@ -9033,9 +9033,9 @@
                     "id"
                 ]
             },
-            "ContactSuggestion": {
+            "CorrespondentSuggestion": {
                 "type": "object",
-                "description": "Serialize a contact offered as a recipient suggestion.",
+                "description": "Serialize a correspondent offered as a recipient suggestion.",
                 "properties": {
                     "id": {
                         "type": "string",
@@ -9054,12 +9054,12 @@
                     },
                     "is_suggested": {
                         "type": "boolean",
-                        "description": "Tell whether the contact is suggested to the selected mailbox.\n\nA contact listed through the domain of the selected mailbox belongs to\nanother mailbox: whether that one hid it does not matter here.",
+                        "description": "Tell whether the correspondent is suggested to the selected mailbox.\n\nA correspondent listed through the domain of the selected mailbox belongs to\nanother mailbox: whether that one hid it does not matter here.",
                         "readOnly": true
                     },
                     "can_change_suggestion": {
                         "type": "boolean",
-                        "description": "Tell whether the current user can hide or show this suggestion.\n\nListed for a mailbox, an address of its domain is hidden or shown for\nthat mailbox, as its own contacts are.",
+                        "description": "Tell whether the current user can hide or show this suggestion.\n\nListed for a mailbox, an address of its domain is hidden or shown for\nthat mailbox, as its own correspondents are.",
                         "readOnly": true
                     }
                 },
@@ -9902,7 +9902,7 @@
                     "name": {
                         "type": "string",
                         "nullable": true,
-                        "description": "Return the display name of the mailbox (its contact name).",
+                        "description": "Return the display name of the mailbox.",
                         "readOnly": true
                     },
                     "domain_id": {
@@ -10239,7 +10239,7 @@
                     "contact": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/Contact"
+                                "$ref": "#/components/schemas/Correspondent"
                             }
                         ],
                         "readOnly": true,
@@ -10330,7 +10330,7 @@
                     "contact": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/Contact"
+                                "$ref": "#/components/schemas/Correspondent"
                             }
                         ],
                         "readOnly": true,
@@ -10894,7 +10894,7 @@
                     "sender": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/Contact"
+                                "$ref": "#/components/schemas/Correspondent"
                             }
                         ],
                         "readOnly": true
@@ -11069,7 +11069,7 @@
                     "contact": {
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/Contact"
+                                "$ref": "#/components/schemas/Correspondent"
                             }
                         ],
                         "readOnly": true
@@ -11516,9 +11516,9 @@
                     }
                 }
             },
-            "PatchedContactSuggestionUpdateRequest": {
+            "PatchedCorrespondentSuggestionUpdateRequest": {
                 "type": "object",
-                "description": "Validate and apply a change to whether a contact is suggested.",
+                "description": "Validate and apply a change to whether a correspondent is suggested.",
                 "properties": {
                     "is_suggested": {
                         "type": "boolean"
@@ -11602,7 +11602,7 @@
             },
             "PatchedMailboxNameUpdateRequest": {
                 "type": "object",
-                "description": "Validate and apply a mailbox display-name update (its contact name).",
+                "description": "Validate and apply a mailbox display-name update.",
                 "properties": {
                     "name": {
                         "type": "string",

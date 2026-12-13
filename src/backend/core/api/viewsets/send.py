@@ -119,7 +119,9 @@ class SendMessageView(APIView):
                     models.Message.objects.select_for_update(of=("self",))
                     .select_related("sender")
                     .prefetch_related(
-                        "thread__accesses", "recipients__contact", "attachments__blob"
+                        "thread__accesses",
+                        "recipients__correspondent",
+                        "attachments__blob",
                     )
                     .get(
                         id=message_id,

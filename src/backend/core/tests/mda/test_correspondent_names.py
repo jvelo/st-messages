@@ -41,52 +41,52 @@ class TestIsNameMadeUp:
     )
     def test_made_up(self, name):
         """No name, the local part or the address, whatever their case."""
-        assert models.Contact.is_name_made_up(name, "jean.dupont@brigny.example")
+        assert models.Correspondent.is_name_made_up(name, "jean.dupont@brigny.example")
 
     def test_real(self):
         """Anything else is a name someone chose."""
-        assert not models.Contact.is_name_made_up(
+        assert not models.Correspondent.is_name_made_up(
             "Jean Dupont", "jean.dupont@brigny.example"
         )
 
 
 @pytest.mark.django_db
 class TestAdoptName:
-    """A contact takes a real name only when it has none."""
+    """A correspondent takes a real name only when it has none."""
 
     @pytest.mark.parametrize("current", [None, "", "jean.dupont"])
     def test_fills_a_missing_name(self, mailbox, current):
-        """No name, or the local part a contact used to be given, is filled."""
-        contact = factories.ContactFactory(
+        """No name, or the local part a correspondent used to be given, is filled."""
+        correspondent = factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name=current
         )
 
-        assert contact.adopt_name(" Jean Dupont ")
+        assert correspondent.adopt_name(" Jean Dupont ")
 
-        contact.refresh_from_db()
-        assert contact.name == "Jean Dupont"
+        correspondent.refresh_from_db()
+        assert correspondent.name == "Jean Dupont"
 
     def test_keeps_a_real_name(self, mailbox):
         """The name the mailbox knows the correspondent by stays."""
-        contact = factories.ContactFactory(
+        correspondent = factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name="Jean D."
         )
 
-        assert not contact.adopt_name("Jean Dupont")
+        assert not correspondent.adopt_name("Jean Dupont")
 
-        contact.refresh_from_db()
-        assert contact.name == "Jean D."
+        correspondent.refresh_from_db()
+        assert correspondent.name == "Jean D."
 
     def test_ignores_a_made_up_name(self, mailbox):
         """A name made of the address does not replace no name."""
-        contact = factories.ContactFactory(
+        correspondent = factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name=None
         )
 
-        assert not contact.adopt_name("jean.dupont")
+        assert not correspondent.adopt_name("jean.dupont")
 
-        contact.refresh_from_db()
-        assert contact.name is None
+        correspondent.refresh_from_db()
+        assert correspondent.name is None
 
 
 @pytest.mark.django_db
@@ -98,7 +98,7 @@ class TestDraftNames:
         draft = create_draft(mailbox, to_emails=["jean.dupont@brigny.example"])
 
         assert draft.sender.name is None
-        assert draft.recipients.get().contact.name is None
+        assert draft.recipients.get().correspondent.name is None
 
     def test_recipient_name_given(self, mailbox):
         """The name of the entry a recipient was picked from goes with it."""
@@ -108,11 +108,11 @@ class TestDraftNames:
             recipient_names={"jean.dupont@brigny.example": "Jean Dupont"},
         )
 
-        assert draft.recipients.get().contact.name == "Jean Dupont"
+        assert draft.recipients.get().correspondent.name == "Jean Dupont"
 
     def test_recipient_name_fills_a_made_up_name(self, mailbox):
-        """A contact created with its local part as name gets the real one."""
-        factories.ContactFactory(
+        """A correspondent created with its local part as name gets the real one."""
+        factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name="jean.dupont"
         )
         draft = create_draft(mailbox)
@@ -126,11 +126,11 @@ class TestDraftNames:
             },
         )
 
-        assert draft.recipients.get().contact.name == "Jean Dupont"
+        assert draft.recipients.get().correspondent.name == "Jean Dupont"
 
     def test_recipient_name_never_replaces_a_real_name(self, mailbox):
         """The name the mailbox already uses stays, also in the headers."""
-        factories.ContactFactory(
+        factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name="Jean D."
         )
 
@@ -140,10 +140,10 @@ class TestDraftNames:
             recipient_names={"jean.dupont@brigny.example": "Jean Dupont"},
         )
 
-        assert draft.recipients.get().contact.name == "Jean D."
+        assert draft.recipients.get().correspondent.name == "Jean D."
 
     def test_sender_keeps_the_mailbox_name(self, mailbox):
-        """The mailbox's own contact still names the sender."""
+        """The mailbox's own correspondent still names the sender."""
         mailbox.set_display_name("Mairie de Brigny")
 
         draft = create_draft(mailbox)
@@ -186,7 +186,7 @@ class TestInboundNames:
 
     def test_sender_name_fills_a_made_up_name(self, mailbox):
         """A correspondent first written to by address gets the name they use."""
-        factories.ContactFactory(
+        factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name="jean.dupont"
         )
 
@@ -196,7 +196,7 @@ class TestInboundNames:
 
     def test_sender_name_never_replaces_a_real_name(self, mailbox):
         """A message cannot rename a correspondent the mailbox knows."""
-        factories.ContactFactory(
+        factories.CorrespondentFactory(
             mailbox=mailbox, email="jean.dupont@brigny.example", name="Jean D."
         )
 
@@ -206,7 +206,9 @@ class TestInboundNames:
 
     def test_mailbox_own_address_is_never_renamed(self, mailbox):
         """Anyone can write from the mailbox's address: its name stays out."""
-        own = factories.ContactFactory(mailbox=mailbox, email=str(mailbox), name=None)
+        own = factories.CorrespondentFactory(
+            mailbox=mailbox, email=str(mailbox), name=None
+        )
 
         _deliver(mailbox, f"Support Banque <{mailbox}>")
 

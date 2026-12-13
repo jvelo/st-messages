@@ -1,4 +1,4 @@
-import { Contact, useAddressBookAddContact } from "@/features/api/gen";
+import { Correspondent, useAddressBookAddContact } from "@/features/api/gen";
 import { Button, IconSize, IconType, UserAvatar } from "@gouvfr-lasuite/ui-components";
 import { Icon } from "@/features/ui/components/icon";
 import { Popover, PopoverProps } from "react-aria-components";
@@ -12,7 +12,7 @@ import { addToast, ToasterItem } from "@/features/ui/components/toaster";
 import type { ContactChipDeliveryStatus, ContactChipDeliveryAction } from "./index";
 
 type ContactPopoverProps = PopoverProps & {
-    contact: Pick<Contact, "name" | "email">;
+    contact: Pick<Correspondent, "name" | "email">;
     senderUserName?: string | null;
     deliveryStatus?: ContactChipDeliveryStatus;
     deliveryActions?: ContactChipDeliveryAction[];
@@ -139,7 +139,7 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
 };
 
 type AddToContactsButtonProps = {
-    contact: Pick<Contact, "name" | "email">;
+    contact: Pick<Correspondent, "name" | "email">;
     isInContacts: boolean;
     onAdded: () => void;
 };

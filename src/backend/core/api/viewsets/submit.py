@@ -150,7 +150,7 @@ class SubmitRawEmailView(APIView):
         # never receives a delivery task for a message that is still uncommitted
         # or whose transaction later rolls back.
         with transaction.atomic():
-            # Create thread, contacts, message, and recipients from the parsed
+            # Create thread, correspondents, message, and recipients from the parsed
             # email. is_outbound=True skips blob creation (handled by
             # prepare_outbound_message with DKIM) and AI features.
             message = _create_message_from_inbound(
@@ -177,17 +177,19 @@ class SubmitRawEmailView(APIView):
             # in the MIME headers — that's how BCC works in SMTP.
             mime_recipients = {
                 normalize_address(e)
-                for e in message.recipients.values_list("contact__email", flat=True)
+                for e in message.recipients.values_list(
+                    "correspondent__email", flat=True
+                )
             }
             for addr in recipient_emails:
                 if normalize_address(addr) not in mime_recipients:
                     try:
-                        contact, _ = models.Contact.objects.get_or_create(
+                        correspondent, _ = models.Correspondent.objects.get_or_create(
                             email=addr, mailbox=mailbox
                         )
                         models.MessageRecipient.objects.get_or_create(
                             message=message,
-                            contact=contact,
+                            correspondent=correspondent,
                             type=models.MessageRecipientTypeChoices.BCC,
                         )
                     except Exception:  # pylint: disable=broad-exception-caught

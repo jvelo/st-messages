@@ -353,7 +353,7 @@ def _validated_recipient_names(value) -> dict:
         raise drf.exceptions.ValidationError(
             {"recipientNames": "Expected a name per email address."}
         )
-    max_length = models.Contact._meta.get_field("name").max_length  # noqa: SLF001
+    max_length = models.Correspondent._meta.get_field("name").max_length  # noqa: SLF001
     return {email: name.strip()[:max_length] for email, name in value.items()}
 
 
@@ -395,9 +395,9 @@ def create_draft(  # pylint: disable=too-many-arguments
         drf.exceptions.PermissionDenied: If access denied to parent thread
     """
 
-    # Get or create sender contact
+    # Get or create sender correspondent
     mailbox_email = f"{mailbox.local_part}@{mailbox.domain.name}"
-    sender_contact, _created = models.Contact.objects.get_or_create(
+    sender_correspondent, _created = models.Correspondent.objects.get_or_create(
         email=mailbox_email,
         mailbox=mailbox,
         defaults={"email": mailbox_email},
@@ -453,7 +453,7 @@ def create_draft(  # pylint: disable=too-many-arguments
         # Create message instance
         message = models.Message(
             thread=thread,
-            sender=sender_contact,
+            sender=sender_correspondent,
             parent=reply_to_message,
             subject=subject,
             is_draft=True,
@@ -500,7 +500,7 @@ def update_draft(
         message: The draft message to update
         update_data: Dictionary containing fields to update. Its
             ``recipientNames`` names some of the recipients, by address: a
-            name only goes to a contact that has no real name yet.
+            name only goes to a correspondent that has no real name yet.
         user: The user making the update (needed for forwarded attachments)
 
     Returns:
@@ -590,13 +590,13 @@ def update_draft(
             for email in emails:
                 name = recipient_names.get(email)
                 try:
-                    contact, created = models.Contact.objects.get_or_create(
+                    correspondent, created = models.Correspondent.objects.get_or_create(
                         email=email,
                         mailbox=mailbox,
                         defaults={"email": email, "name": name},
                     )
                 except DjangoValidationError as exc:
-                    # Contact.email must be exactly one addr-spec, so a value
+                    # Correspondent.email must be exactly one addr-spec, so a value
                     # carrying a comma, whitespace or a control character is
                     # refused (see AddrSpecValidator). That is a bad request
                     # from the client, not a server fault — without this it
@@ -605,12 +605,12 @@ def update_draft(
                         {recipient_type: f"Invalid email address: {email}"}
                     ) from exc
                 if not created:
-                    contact.adopt_name(name)
+                    correspondent.adopt_name(name)
                 # Only create MessageRecipient if message has been saved
                 if message.pk:
                     models.MessageRecipient.objects.get_or_create(
                         message=message,
-                        contact=contact,
+                        correspondent=correspondent,
                         type=recipient_type_mapping[recipient_type],
                     )
 

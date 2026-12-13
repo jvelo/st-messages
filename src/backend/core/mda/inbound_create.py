@@ -360,7 +360,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                         "Error adding label %s from channel: %s", tag_id, e
                     )
 
-        # --- 4. Get or Create Sender Contact --- #
+        # --- 4. Get or Create Sender Correspondent --- #
         sender_email = first_address_email(parsed_email.get("from"))
         sender_name = first_address_name(parsed_email.get("from"))
 
@@ -376,13 +376,13 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
 
         try:
             # Validate sender_email format before saving
-            models.Contact(email=sender_email).full_clean(
+            models.Correspondent(email=sender_email).full_clean(
                 exclude=["mailbox", "name"]
             )  # Validate email format
 
-            sender_contact, created = models.Contact.objects.get_or_create(
+            sender_correspondent, created = models.Correspondent.objects.get_or_create(
                 email=sender_email,
-                mailbox=mailbox,  # Associate contact with the recipient mailbox
+                mailbox=mailbox,  # Associate correspondent with the recipient mailbox
                 defaults={
                     "name": sender_name or None,
                     "email": sender_email,  # Ensure correct casing is saved
@@ -390,7 +390,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
             )
             if created:
                 logger.info(
-                    "Created contact for sender %s in mailbox %s",
+                    "Created correspondent for sender %s in mailbox %s",
                     sender_email,
                     mailbox.id,
                 )
@@ -399,26 +399,26 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
             # name goes in the From of what it sends, and anyone can write a
             # message from it.
             elif normalize_address(sender_email) != normalize_address(str(mailbox)):
-                sender_contact.adopt_name(sender_name)
+                sender_correspondent.adopt_name(sender_name)
 
         except ValidationError as e:
             logger.error(
-                "Validation error for sender contact %s in mailbox %s: %s. Using fallback.",
+                "Validation error for sender correspondent %s in mailbox %s: %s. Using fallback.",
                 sender_email,
                 mailbox.id,
                 e,
             )
-            # Fallback: Use a generic placeholder contact if validation fails
+            # Fallback: Use a generic placeholder correspondent if validation fails
             sender_email = f"invalid-sender@{mailbox.domain.name}"
             sender_name = "Invalid Sender Address"
-            sender_contact, _ = models.Contact.objects.get_or_create(
+            sender_correspondent, _ = models.Correspondent.objects.get_or_create(
                 email=sender_email,
                 mailbox=mailbox,
                 defaults={"name": sender_name, "email": sender_email},
             )
         except DjangoDbError as e:
             logger.error(
-                "DB error getting/creating sender contact %s in mailbox %s: %s",
+                "DB error getting/creating sender correspondent %s in mailbox %s: %s",
                 sender_email,
                 mailbox.id,
                 e,
@@ -427,7 +427,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
             return None  # Indicate failure
         except Exception as e:
             logger.exception(
-                "Unexpected error with sender contact %s in mailbox %s: %s",
+                "Unexpected error with sender correspondent %s in mailbox %s: %s",
                 sender_email,
                 mailbox.id,
                 e,
@@ -479,7 +479,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 message = models.Message.objects.create(
                     postmark=postmark or None,
                     thread=thread,
-                    sender=sender_contact,
+                    sender=sender_correspondent,
                     subject=subject,
                     blob=blob,
                     mime_id=first_msgid(parsed_email.get("messageId")) or None,
@@ -573,22 +573,24 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 continue
 
             try:
-                models.Contact(email=email).full_clean(
+                models.Correspondent(email=email).full_clean(
                     exclude=["mailbox", "name"]
                 )  # Validate
-                recipient_contact, created = models.Contact.objects.get_or_create(
-                    email=email,
-                    mailbox=mailbox,  # Associate contact with the recipient mailbox
-                    defaults={"name": name or None, "email": email},
+                recipient_correspondent, created = (
+                    models.Correspondent.objects.get_or_create(
+                        email=email,
+                        mailbox=mailbox,  # Associate correspondent with the recipient mailbox
+                        defaults={"name": name or None, "email": email},
+                    )
                 )
                 if created:
                     logger.info(
-                        "Created contact for recipient %s in mailbox %s",
+                        "Created correspondent for recipient %s in mailbox %s",
                         email,
                         mailbox.id,
                     )
 
-                # Create the link between message and contact (use get_or_create to handle duplicates)
+                # Create the link between message and correspondent (use get_or_create to handle duplicates)
                 defaults = {}
                 if is_import and not message.is_draft:
                     defaults["delivery_status"] = (
@@ -596,13 +598,13 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                     )
                 models.MessageRecipient.objects.get_or_create(
                     message=message,
-                    contact=recipient_contact,
+                    correspondent=recipient_correspondent,
                     type=recipient_type,
                     defaults=defaults,
                 )
             except ValidationError as e:
                 logger.warning(
-                    "Validation error creating recipient contact/link (%s) for message %s: %s",
+                    "Validation error creating recipient correspondent/link (%s) for message %s: %s",
                     email,
                     message.id,
                     e,
@@ -610,7 +612,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 # Continue processing other recipients even if one fails validation
             except DjangoDbError as e:
                 logger.error(
-                    "DB error creating recipient contact/link (%s) for message %s: %s",
+                    "DB error creating recipient correspondent/link (%s) for message %s: %s",
                     email,
                     message.id,
                     e,
@@ -619,7 +621,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 # For now, log and continue.
             except Exception as e:
                 logger.exception(
-                    "Unexpected error with recipient contact/link %s for msg %s: %s",
+                    "Unexpected error with recipient correspondent/link %s for msg %s: %s",
                     email,
                     message.id,
                     e,

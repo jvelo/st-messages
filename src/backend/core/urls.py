@@ -19,7 +19,7 @@ from core.api.viewsets.calendar import (
 )
 from core.api.viewsets.channel import ChannelViewSet, UserChannelViewSet
 from core.api.viewsets.config import ConfigView
-from core.api.viewsets.contacts import ContactViewSet
+from core.api.viewsets.contacts import CorrespondentViewSet
 from core.api.viewsets.draft import DraftMessageView
 from core.api.viewsets.drive import DriveAPIView
 from core.api.viewsets.flag import ChangeFlagView
@@ -74,7 +74,7 @@ router.register("users/me/channels", UserChannelViewSet, basename="user-channels
 router.register("users", UserViewSet, basename="users")
 router.register("messages", MessageViewSet, basename="messages")
 router.register("blob", BlobViewSet, basename="blob")
-router.register("contacts", ContactViewSet, basename="contacts")
+router.register("contacts", CorrespondentViewSet, basename="contacts")
 router.register("threads", ThreadViewSet, basename="threads")
 router.register("labels", LabelViewSet, basename="labels")
 router.register("mailboxes", MailboxViewSet, basename="mailboxes")

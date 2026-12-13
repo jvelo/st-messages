@@ -1,4 +1,4 @@
-import { AddressBookEntry, ContactSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useAddressBookSearch, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
+import { AddressBookEntry, CorrespondentSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useAddressBookSearch, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
 import { ComboBox, ComboBoxProps } from "../combobox";
 import { useMemo, useState } from "react";
 import { IconSize, IconType, ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
@@ -98,7 +98,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     const updateListedContact = (
         queryKey: ContactsListQueryKey,
         id: string,
-        update: (contact: ContactSuggestion) => ContactSuggestion,
+        update: (contact: CorrespondentSuggestion) => CorrespondentSuggestion,
     ) => {
         queryClient.setQueryData<contactsListResponse>(queryKey, (list) => list && {
             ...list,
@@ -259,7 +259,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
 
     // For the mailbox the suggestion is listed for: an address of its domain
     // is only hidden or shown for it through that one.
-    const setSuggested = (contact: ContactSuggestion, from: Pick<Mailbox, "id">, isSuggested: boolean) => {
+    const setSuggested = (contact: CorrespondentSuggestion, from: Pick<Mailbox, "id">, isSuggested: boolean) => {
         updateContactMutation.mutate({
             id: contact.id,
             data: { is_suggested: isSuggested },
@@ -267,7 +267,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         });
     };
 
-    const hideContact = async (contact: ContactSuggestion, from: Pick<Mailbox, "id" | "email">) => {
+    const hideContact = async (contact: CorrespondentSuggestion, from: Pick<Mailbox, "id" | "email">) => {
         if (!isHidingConfirmed()) {
             const decision = await modals.confirmationModal({
                 titleIcon: <Icon icon={Hide} />,

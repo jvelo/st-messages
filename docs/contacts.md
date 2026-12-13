@@ -11,9 +11,9 @@ unavailable. The settings are listed in [env.md](env.md#contacts).
   those of their organization, and groups. It follows the person, whatever
   mailbox they write from. Two people using the same shared mailbox each see
   their own address book.
-- **The correspondents of a mailbox**, kept by Messages: every address the
-  mailbox received mail from or wrote to. They are shared by everyone using
-  the mailbox, and stay in Messages.
+- **The correspondents of a mailbox**, kept by Messages (the `Correspondent` model):
+  every address the mailbox received mail from or wrote to. They are shared
+  by everyone using the mailbox, and stay in Messages.
 
 Messages never copies one into the other. Whether an address is in the address
 book is known by asking Contacts, comparing addresses.

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { FormProvider, useForm } from "react-hook-form";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ContextMenuProvider, CunninghamProvider } from "@gouvfr-lasuite/ui-components";
-import { getContactsListQueryKey, type AddressBookEntry, type ContactSuggestion } from "@/features/api/gen";
+import { getContactsListQueryKey, type AddressBookEntry, type CorrespondentSuggestion } from "@/features/api/gen";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
 import MailHelper from "@/features/utils/mail-helper";
 import { RhfContactComboBox } from "./rhf-contact-combobox";
@@ -39,7 +39,7 @@ const FROM = { id: "from-mailbox", email: "shared@example.com" };
 const BOB = "bob@example.com";
 const CAROL = "carol@example.com";
 
-const contact = (email: string, overrides: Partial<ContactSuggestion> = {}): ContactSuggestion => ({
+const contact = (email: string, overrides: Partial<CorrespondentSuggestion> = {}): CorrespondentSuggestion => ({
     id: `${MailHelper.splitEmail(email)?.[0]}-id`,
     name: null,
     email,
@@ -54,7 +54,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 });
 
 /** The contacts the server holds: changed by a PATCH, returned by the list. */
-let serverContacts: ContactSuggestion[] = [];
+let serverContacts: CorrespondentSuggestion[] = [];
 const applyPatch = (url: string, init?: RequestInit) => {
     const { is_suggested } = JSON.parse(String(init?.body));
     serverContacts = serverContacts.map((listed) => (
@@ -166,7 +166,7 @@ type FieldOptions = {
 };
 
 const renderField = async (
-    contacts: ContactSuggestion[],
+    contacts: CorrespondentSuggestion[],
     { onRecipientsNamed, getRecipients }: FieldOptions = {},
 ) => {
     serverContacts = contacts;

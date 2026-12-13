@@ -17,11 +17,11 @@ class LocalSenderTrustBackend(SenderTrustBackend):
 
     A sent message (not a draft) with the sender among its To/Cc/Bcc
     recipients is the evidence: a spammer can make us *receive* anything,
-    but not make the mailbox write to them. A ``Contact`` alone proves
+    but not make the mailbox write to them. A ``Correspondent`` alone proves
     nothing, since one is created for every inbound sender.
 
-    Recipient contacts belong to the mailbox that sent the message, so
-    ``contact__mailbox`` scopes the lookup to what this mailbox sent.
+    Recipient correspondents belong to the mailbox that sent the message, so
+    ``correspondent__mailbox`` scopes the lookup to what this mailbox sent.
 
     Writing back to a spammer (an "unsubscribe" or "stop" reply, an answer
     to a phishing mail) is no relationship: a sent message flagged as spam,
@@ -35,7 +35,7 @@ class LocalSenderTrustBackend(SenderTrustBackend):
     def get_sender_trust(self, mailbox: Mailbox, sender_email: str) -> SenderTrust:
         """Trust ``sender_email`` if ``mailbox`` has written to it.
 
-        ``Contact.email`` keeps the form it was typed in (casing, Unicode
+        ``Correspondent.email`` keeps the form it was typed in (casing, Unicode
         domain), so the canonical forms are compared in Python. The database
         only narrows the candidates: its case-insensitive match also folds
         non-ASCII letters (``ſam`` matches ``sam``), which must grant no trust.
@@ -45,15 +45,15 @@ class LocalSenderTrustBackend(SenderTrustBackend):
             return SenderTrust.UNKNOWN
         written_to = (
             models.MessageRecipient.objects.filter(
-                contact__mailbox=mailbox,
-                contact__email__istartswith=f"{parts[0]}@",
+                correspondent__mailbox=mailbox,
+                correspondent__email__istartswith=f"{parts[0]}@",
                 message__is_sender=True,
                 message__is_draft=False,
                 message__is_auto_reply=False,
                 message__is_spam=False,
                 message__thread__is_spam=False,
             )
-            .values_list("contact__email", flat=True)
+            .values_list("correspondent__email", flat=True)
             .distinct()
         )
         has_written_to = any(

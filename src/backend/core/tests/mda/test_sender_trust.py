@@ -41,14 +41,14 @@ def _write_to(
 ):
     """Record a message sent by ``mailbox`` with ``email`` as a recipient."""
     message = factories.MessageFactory(
-        sender=factories.ContactFactory(mailbox=mailbox, email=str(mailbox)),
+        sender=factories.CorrespondentFactory(mailbox=mailbox, email=str(mailbox)),
         is_sender=True,
         is_draft=is_draft,
         is_auto_reply=is_auto_reply,
     )
     factories.MessageRecipientFactory(
         message=message,
-        contact=factories.ContactFactory(mailbox=mailbox, email=email),
+        correspondent=factories.CorrespondentFactory(mailbox=mailbox, email=email),
         type=recipient_type,
     )
     return message
@@ -76,16 +76,16 @@ class TestLocalSenderTrustBackend:
         assert trust == SenderTrust.TRUSTED
 
     def test_unknown_when_only_received_from_sender(self):
-        """Receiving creates a Contact, which must not be enough."""
+        """Receiving creates a Correspondent, which must not be enough."""
         mailbox = factories.MailboxFactory()
         received = factories.MessageFactory(
-            sender=factories.ContactFactory(mailbox=mailbox, email=SENDER),
+            sender=factories.CorrespondentFactory(mailbox=mailbox, email=SENDER),
             is_sender=False,
         )
         # The sender also Cc'd themselves on the received message.
         factories.MessageRecipientFactory(
             message=received,
-            contact=factories.ContactFactory(mailbox=mailbox, email=SENDER),
+            correspondent=factories.CorrespondentFactory(mailbox=mailbox, email=SENDER),
             type=enums.MessageRecipientTypeChoices.CC,
         )
 
@@ -137,7 +137,7 @@ class TestLocalSenderTrustBackend:
         reply = _write_to(mailbox, SENDER)
         factories.MessageFactory(
             thread=reply.thread,
-            sender=factories.ContactFactory(mailbox=mailbox, email=SENDER),
+            sender=factories.CorrespondentFactory(mailbox=mailbox, email=SENDER),
             is_spam=True,
         )
         reply.thread.update_stats()
@@ -147,8 +147,8 @@ class TestLocalSenderTrustBackend:
         assert reply.thread.is_spam is True
         assert trust == SenderTrust.UNKNOWN
 
-    def test_contact_casing_is_ignored(self):
-        """``Contact.email`` keeps the casing it was typed with."""
+    def test_correspondent_casing_is_ignored(self):
+        """``Correspondent.email`` keeps the casing it was typed with."""
         mailbox = factories.MailboxFactory()
         _write_to(mailbox, "Friend@Partner.Example")
 
@@ -177,7 +177,7 @@ class TestLocalSenderTrustBackend:
         assert trust == SenderTrust.UNKNOWN
 
     def test_unicode_domain_matches_its_a_label(self):
-        """The sender arrives as an A-label, the contact as it was typed."""
+        """The sender arrives as an A-label, the correspondent as it was typed."""
         mailbox = factories.MailboxFactory()
         _write_to(mailbox, "Bob@München.example")
 

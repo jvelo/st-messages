@@ -275,7 +275,7 @@ class TestApiDraftAndSendMessage:
             mailbox=other_mailbox,
             role=enums.ThreadAccessRoleChoices.EDITOR,
         )
-        sender = factories.ContactFactory(mailbox=other_mailbox)
+        sender = factories.CorrespondentFactory(mailbox=other_mailbox)
         # create a message in the thread
         message = factories.MessageFactory(thread=thread, sender=sender)
 
@@ -464,14 +464,18 @@ class TestApiDraftAndSendMessage:
         assert db_message.is_draft is False
         assert db_message.sent_at is not None
 
-        fail_recipient = db_message.recipients.get(contact__email="fail@external.com")
+        fail_recipient = db_message.recipients.get(
+            correspondent__email="fail@external.com"
+        )
         assert (
             fail_recipient.delivery_status == enums.MessageDeliveryStatusChoices.FAILED
         )
         assert fail_recipient.retry_at is None
         assert fail_recipient.retry_count == 0
 
-        retry_recipient = db_message.recipients.get(contact__email="retry@external.com")
+        retry_recipient = db_message.recipients.get(
+            correspondent__email="retry@external.com"
+        )
         assert (
             retry_recipient.delivery_status == enums.MessageDeliveryStatusChoices.RETRY
         )
@@ -479,7 +483,7 @@ class TestApiDraftAndSendMessage:
         assert retry_recipient.retry_count == 1
 
         success_recipient = db_message.recipients.get(
-            contact__email="success@external.com"
+            correspondent__email="success@external.com"
         )
         assert (
             success_recipient.delivery_status
@@ -1074,7 +1078,7 @@ class TestApiDraftAndSendMessage:
         message = factories.MessageFactory(
             thread=thread_access.thread,
             is_draft=True,
-            sender=factories.ContactFactory(mailbox=mailbox),
+            sender=factories.CorrespondentFactory(mailbox=mailbox),
         )
 
         client = APIClient()
@@ -1099,7 +1103,7 @@ class TestApiDraftAndSendMessage:
         message2 = factories.MessageFactory(
             thread=thread_access.thread,
             is_draft=True,
-            sender=factories.ContactFactory(mailbox=mailbox),
+            sender=factories.CorrespondentFactory(mailbox=mailbox),
         )
         factories.MessageRecipientFactory(
             message=message2,
@@ -1209,7 +1213,7 @@ class TestApiDraftAndSendReply:
             sent_message.sender.email == mailbox.local_part + "@" + mailbox.domain.name
         )
         assert sent_message.recipients.count() == 1
-        assert sent_message.recipients.get().contact.email == "pierre@example.com"
+        assert sent_message.recipients.get().correspondent.email == "pierre@example.com"
 
         assert (
             b"In-Reply-To: <" + message.mime_id.encode("utf-8") + b">\r\n"
@@ -1408,7 +1412,7 @@ class TestApiDraftAndSendReply:
             type=enums.MessageRecipientTypeChoices.TO
         )
         assert to_recipients.count() == 2
-        assert {r.contact.email for r in to_recipients} == {
+        assert {r.correspondent.email for r in to_recipients} == {
             "pierre@example.com",
             "jacques@example.com",
         }
@@ -1417,7 +1421,7 @@ class TestApiDraftAndSendReply:
             type=enums.MessageRecipientTypeChoices.CC
         )
         assert cc_recipients.count() == 1
-        assert cc_recipients.first().contact.email == "paul@example.com"
+        assert cc_recipients.first().correspondent.email == "paul@example.com"
 
         # Assert thread is updated
         thread = models.Thread.objects.get(id=updated_message.thread.id)
