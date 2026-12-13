@@ -231,6 +231,19 @@
   }
 }
 
+// Sized as the avatar of a person row (UserRow), to align the names.
+.c__combobox__group-avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--c--contextuals--background--semantic--brand--tertiary);
+  color: var(--c--contextuals--content--semantic--brand--tertiary);
+}
+
 .c__combobox__value {
   // Anchors the drop caret.
   position: relative;

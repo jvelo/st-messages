@@ -44,6 +44,20 @@ The name a suggestion shows goes with the recipient picked from it, in the
 no real name for yet: the name the mailbox already uses is never replaced,
 and is the one sent in the headers.
 
+## Groups
+
+A group of the address book is offered among the suggestions, with the
+number of its members. Picking it adds its members to the field, never the
+group itself, so sending the message asks nothing of Contacts. The user is
+told who was added, who was already a recipient, who has no address, and
+who could not be added past `MAX_RECIPIENTS_PER_MESSAGE`. Each member comes
+with their name, as a person picked from the address book does.
+
+Past `VISIBLE_RECIPIENTS_WARNING_THRESHOLD` addresses in To and Cc, which
+every recipient sees, the composer suggests moving them to Bcc, whatever
+brought them there: a group, a pasted list, addresses typed one by one.
+Nothing moves without the user.
+
 ## Authentication
 
 `CONTACTS_AUTH_MODE` selects how Messages calls Contacts. Both modes sit behind

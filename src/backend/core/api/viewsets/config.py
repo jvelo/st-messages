@@ -130,6 +130,16 @@ CONFIG_ENTRIES = (
         },
     ),
     ConfigEntry(
+        "VISIBLE_RECIPIENTS_WARNING_THRESHOLD",
+        {
+            "type": "integer",
+            "description": (
+                "Number of addresses in to + cc past which the composer "
+                "suggests bcc (0: never)"
+            ),
+        },
+    ),
+    ConfigEntry(
         "MAX_TEMPLATE_IMAGE_SIZE",
         {
             "type": "integer",

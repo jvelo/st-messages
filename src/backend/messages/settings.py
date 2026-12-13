@@ -187,6 +187,13 @@ class Base(Configuration):
     MAX_RECIPIENTS_PER_MESSAGE = values.PositiveIntegerValue(
         500, environ_name="MAX_RECIPIENTS_PER_MESSAGE", environ_prefix=None
     )
+    # Past this many addresses in To and Cc, which every recipient sees, the
+    # composer suggests Bcc. 0 never warns.
+    VISIBLE_RECIPIENTS_WARNING_THRESHOLD = values.PositiveIntegerValue(
+        50,
+        environ_name="VISIBLE_RECIPIENTS_WARNING_THRESHOLD",
+        environ_prefix=None,
+    )
 
     # Thread events
     # Time window (in seconds) during which a ThreadEvent can be edited or

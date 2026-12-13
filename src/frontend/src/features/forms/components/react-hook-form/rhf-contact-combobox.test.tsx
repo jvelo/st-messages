@@ -28,6 +28,12 @@ vi.mock("@/features/providers/config", () => ({
     useConfig: () => ({ CONTACTS_ENABLED: contactsEnabled }),
 }));
 
+const addToast = vi.fn();
+vi.mock("@/features/ui/components/toaster", () => ({
+    addToast: (node: ReactNode) => addToast(node),
+    ToasterItem: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
 // The mailbox the message is written from, not the one open in the app.
 const FROM = { id: "from-mailbox", email: "shared@example.com" };
 const BOB = "bob@example.com";
@@ -80,11 +86,14 @@ const person = (email: string, name: string): AddressBookEntry => ({
 });
 /** What the address book of the user holds, whatever is searched. */
 let answerAddressBook = async (): Promise<Response> => json(200, []);
+/** How the server answers the members of a group. */
+let answerGroupMembers = async (): Promise<Response> => json(503, {});
 
 const pathOf = (url: string) => new URL(url, window.location.origin).pathname;
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "PATCH") return answerPatch(url, init);
     if (pathOf(url) === "/api/v1.0/address-book/search/") return answerAddressBook();
+    if (pathOf(url).startsWith("/api/v1.0/address-book/groups/")) return answerGroupMembers();
     return answerList();
 });
 const addressBookSearches = () => fetchMock.mock.calls
@@ -151,9 +160,14 @@ const textOf = async (node: ReactNode) => {
 
 const mounted: { root: Root, container: HTMLElement }[] = [];
 
+type FieldOptions = {
+    onRecipientsNamed?: (names: Record<string, string>) => void;
+    getRecipients?: () => string[];
+};
+
 const renderField = async (
     contacts: ContactSuggestion[],
-    { onRecipientsNamed }: { onRecipientsNamed?: (names: Record<string, string>) => void } = {},
+    { onRecipientsNamed, getRecipients }: FieldOptions = {},
 ) => {
     serverContacts = contacts;
     const queryClient = new QueryClient({
@@ -175,7 +189,13 @@ const renderField = async (
             <CunninghamProvider>
             <ContextMenuProvider>
                 <Form>
-                    <RhfContactComboBox name="to" label="To" mailbox={FROM} onRecipientsNamed={onRecipientsNamed} />
+                    <RhfContactComboBox
+                        name="to"
+                        label="To"
+                        mailbox={FROM}
+                        onRecipientsNamed={onRecipientsNamed}
+                        getRecipients={getRecipients}
+                    />
                 </Form>
             </ContextMenuProvider>
             </CunninghamProvider>
@@ -196,6 +216,7 @@ describe("RhfContactComboBox", () => {
         answerPatch = async (url, init) => applyPatch(url, init);
         answerList = async () => json(200, serverContacts);
         answerAddressBook = async () => json(200, []);
+        answerGroupMembers = async () => json(503, {});
         contactsEnabled = false;
         confirmationModal.mockResolvedValue("yes");
         sessionStorage.clear();
@@ -466,6 +487,66 @@ describe("RhfContactComboBox", () => {
             await pressKey(input, { key: "Enter" });
 
             expect(onRecipientsNamed).toHaveBeenCalledWith({ [JEAN]: "Jean Dupont" });
+        });
+
+        describe("with a group", () => {
+            const SERVICES: AddressBookEntry = {
+                id: "services-card",
+                kind: "group",
+                name: "Services techniques",
+                email: null,
+                members_count: 4,
+                is_organization: true,
+            };
+            const MARIE: AddressBookEntry = { ...person("", "Marie Curie"), email: null };
+            const fieldRecipients = () => Array.from(
+                document.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="to"]')
+            ).map((input) => input.value);
+
+            beforeEach(() => {
+                answerAddressBook = async () => json(200, [SERVICES]);
+            });
+
+            it("adds its members, not the group, leaving out those already recipients", async () => {
+                answerGroupMembers = async () => json(200, {
+                    group: SERVICES,
+                    count: 4,
+                    members: [person(JEAN, "Jean Dupont"), MARIE, person(BOB, "Bob Léger")],
+                });
+                const onRecipientsNamed = vi.fn();
+                const { input } = await renderField([], {
+                    onRecipientsNamed,
+                    getRecipients: () => [BOB],
+                });
+
+                await typeInto(input, "serv");
+                await pause();
+                expect(suggestedEmails()).toEqual([expect.stringContaining("Services techniques")]);
+                await pressKey(input, { key: "Enter" });
+                await settle();
+
+                expect(fieldRecipients()).toEqual([JEAN]);
+                expect(onRecipientsNamed).toHaveBeenCalledWith({ [JEAN]: "Jean Dupont", [BOB]: "Bob Léger" });
+                const notice = await textOf(addToast.mock.calls[0][0]);
+                expect(notice).toContain("{{count}} members of {{group}} added.");
+                expect(notice).toContain("{{count}} already among the recipients.");
+                expect(notice).toContain("{{count}} without an address, not added: {{names}}.");
+                expect(notice).toContain("{{count}} more not added: a message cannot have that many recipients.");
+            });
+
+            it("adds nothing when its members cannot be fetched", async () => {
+                const { input } = await renderField([]);
+
+                await typeInto(input, "serv");
+                await pause();
+                await pressKey(input, { key: "Enter" });
+                await settle();
+
+                expect(fieldRecipients()).toEqual([]);
+                expect(await textOf(addToast.mock.calls[0][0])).toContain(
+                    "The members of {{group}} could not be fetched."
+                );
+            });
         });
 
         it("offers no hiding for a correspondent it holds", async () => {

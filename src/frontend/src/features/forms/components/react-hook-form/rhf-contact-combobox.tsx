@@ -1,7 +1,7 @@
 import { AddressBookEntry, ContactSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useAddressBookSearch, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
 import { ComboBox, ComboBoxProps } from "../combobox";
 import { useMemo, useState } from "react";
-import { ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
+import { IconSize, IconType, ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
 import { Hide, Show } from "@gouvfr-lasuite/ui-components/icons";
 import { Controller, useFormContext } from "react-hook-form";
 import MailHelper from "@/features/utils/mail-helper";
@@ -13,6 +13,7 @@ import { Icon } from "@/features/ui/components/icon";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
 import { useConfig } from "@/features/providers/config";
 import { useDebounceCallback } from "@/hooks/use-debounce-callback";
+import { isAddressBookPerson, useGroupMembersPick } from "./use-group-members-pick";
 
 type RhfContactComboBoxProps = Omit<ComboBoxProps, 'options' | 'onOptionPick'> & {
     name: string;
@@ -24,6 +25,9 @@ type RhfContactComboBoxProps = Omit<ComboBoxProps, 'options' | 'onOptionPick'> &
     warning?: boolean;
     // Told the names of the recipients picked from a suggestion, by address.
     onRecipientsNamed?: (names: Record<string, string>) => void;
+    // All the recipients of the message, in every field: the members of a
+    // group picked here who are already there are left out.
+    getRecipients?: () => string[];
 };
 
 type ContactsListQueryKey = ReturnType<typeof getContactsListQueryKey>;
@@ -67,13 +71,12 @@ const toOption = ({ name, email }: { name?: string | null, email: string }): Opt
     ),
 });
 
-/** A person of the address book that can be written to. */
-type AddressBookPerson = AddressBookEntry & { email: string };
+// A group is picked through an option of its own, never written to.
+const GROUP_OPTION_PREFIX = "group:";
 
-const isAddressBookPerson = (entry: AddressBookEntry): entry is AddressBookPerson =>
-    entry.kind === "individual" && !!entry.email;
+const isWritable = (entry: AddressBookEntry) => entry.kind === "group" || isAddressBookPerson(entry);
 
-export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed, ...props }: RhfContactComboBoxProps) => {
+export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed, getRecipients, ...props }: RhfContactComboBoxProps) => {
     const { t } = useTranslation();
     const modals = useModals();
     const config = useConfig();
@@ -82,6 +85,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     const [addressBookQuery, setAddressBookQuery] = useState("");
     const searchAddressBookLater = useDebounceCallback(setAddressBookQuery, ADDRESS_BOOK_SEARCH_DELAY);
     const queryClient = useQueryClient();
+    const pickGroupMembers = useGroupMembersPick({ name: props.name, getRecipients, onRecipientsNamed });
     const contactsQuery = useContactsList({ mailbox_id: mailbox?.id }, {
         query: {
             enabled: !!mailbox?.id,
@@ -160,17 +164,26 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         }
     );
     const addressBookResults = addressBookSearch.data?.status === 200 ? addressBookSearch.data.data : undefined;
-    const addressBookPeople = useMemo(() => {
+    const addressBookEntries = useMemo(() => {
         if (!isAddressBookSearchable || !addressBookResults) return [];
-        const people = addressBookResults.filter(isAddressBookPerson);
-        if (!addressBookSearch.isPlaceholderData) return people;
+        const entries = addressBookResults.filter(isWritable);
+        if (!addressBookSearch.isPlaceholderData) return entries;
         // Found for what was typed before, shown until the results for what
         // is typed now come: only those still matching it.
         return StringHelper.search(
-            people.map((person) => StringHelper.toSearchable(person, person.name, person.email)),
+            entries.map((entry) => StringHelper.toSearchable(entry, entry.name, entry.email)),
             searchQuery
         );
     }, [isAddressBookSearchable, addressBookResults, addressBookSearch.isPlaceholderData, searchQuery]);
+    const addressBookPeople = useMemo(() => addressBookEntries.filter(isAddressBookPerson), [addressBookEntries]);
+    const groupsByValue = useMemo(
+        () => new Map(
+            addressBookEntries
+                .filter((entry) => entry.kind === "group")
+                .map((group) => [`${GROUP_OPTION_PREFIX}${group.id}`, group])
+        ),
+        [addressBookEntries]
+    );
     // The address book comes first, Contacts ranking what the user writes to
     // most: a correspondent of the mailbox it holds too is not listed twice.
     const addressBookKeys = useMemo(
@@ -181,12 +194,28 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
 
     const contactsOptions = useMemo(
         () => [
-            ...addressBookPeople.map(toOption),
+            ...addressBookEntries.map((entry) => isAddressBookPerson(entry) ? toOption(entry) : {
+                label: entry.name,
+                value: `${GROUP_OPTION_PREFIX}${entry.id}`,
+                render: () => (
+                    <div className="c__user-row">
+                        <span className="c__combobox__group-avatar" aria-hidden="true">
+                            <Icon name="group" type={IconType.FILLED} size={IconSize.SMALL} />
+                        </span>
+                        <div className="c__user-row__info">
+                            <span className="c__user-row__name">{entry.name}</span>
+                            <span className="c__user-row__email">
+                                {t("Group of {{count}} members", { count: entry.members_count ?? 0 })}
+                            </span>
+                        </div>
+                    </div>
+                ),
+            }),
             ...contacts
                 .filter(contact => contact.is_suggested && !addressBookKeys.has(MailHelper.addressKey(contact.email)))
                 .map(toOption),
         ],
-        [addressBookPeople, addressBookKeys, contacts]
+        [addressBookEntries, addressBookKeys, contacts, t]
     );
 
     // Hidden suggestions only show up when searched for, and the combobox
@@ -212,6 +241,11 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         [contacts, addressBookPeople]
     );
     const handleOptionPick = (option: Option) => {
+        const group = option.value ? groupsByValue.get(option.value) : undefined;
+        if (group) {
+            void pickGroupMembers(group);
+            return true;
+        }
         const email = option.value;
         const name = email ? namesByAddress.get(MailHelper.addressKey(email)) : undefined;
         if (email && name) onRecipientsNamed?.({ [MailHelper.normalizeEmailDomain(email)]: name });

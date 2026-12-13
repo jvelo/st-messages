@@ -531,6 +531,25 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
         void saveDraftRef.current();
     };
 
+    // Every recipient sees the To and Cc addresses, however they got there
+    // (a group, a pasted list, one by one): past the threshold, the user is
+    // offered to hide them in Bcc. Nothing moves without them.
+    const visibleRecipientsCount = currentToRecipients.length + currentCcRecipients.length;
+    const showVisibleRecipientsWarning = config.VISIBLE_RECIPIENTS_WARNING_THRESHOLD > 0
+        && visibleRecipientsCount > config.VISIBLE_RECIPIENTS_WARNING_THRESHOLD;
+    const moveVisibleRecipientsToBcc = () => {
+        const { to, cc = [], bcc = [] } = form.getValues();
+        form.setValue("bcc", MailHelper.uniqueAddresses([...bcc, ...to, ...cc]), { shouldDirty: true });
+        form.setValue("to", [], { shouldDirty: true });
+        form.setValue("cc", [], { shouldDirty: true });
+        setShowBCCField(true);
+        void saveDraftRef.current();
+    };
+    const getAllRecipients = () => {
+        const { to, cc = [], bcc = [] } = form.getValues();
+        return [...to, ...cc, ...bcc];
+    };
+
     // Everything the user should reconsider before the message leaves,
     // asked once in a single confirmation.
     const getSendWarnings = (data: MessageFormValues): string[] => {
@@ -1260,24 +1279,44 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                         <input {...formDropzone.getInputProps()} aria-hidden={true} />
                     </>
                 )}
-                {showReplyToWarning && (
+                {(showReplyToWarning || showVisibleRecipientsWarning) && (
                     <div className="message-form__banners">
-                        <Banner
-                            type="warning"
-                            compact
-                            actions={canWriteMessages ? [{
-                                label: t("Reply to the sender instead"),
-                                // Inside the form: the default "submit" type would send the message.
-                                type: "button",
-                                onClick: replyToSenderInstead,
-                            }] : undefined}
-                        >
-                            <p>
-                                {t("The sender could not be verified and gave another address for replies. Make sure you trust this address before sending.", {
-                                    count: suspiciousReplyToRecipients.length,
-                                })}
-                            </p>
-                        </Banner>
+                        {showVisibleRecipientsWarning && (
+                            <Banner
+                                type="warning"
+                                compact
+                                actions={canWriteMessages ? [{
+                                    label: t("Move them to Bcc"),
+                                    // Inside the form: the default "submit" type would send the message.
+                                    type: "button",
+                                    onClick: moveVisibleRecipientsToBcc,
+                                }] : undefined}
+                            >
+                                <p>
+                                    {t("Every recipient will see the {{count}} addresses in To and Cc. Put them in Bcc to keep them private.", {
+                                        count: visibleRecipientsCount,
+                                    })}
+                                </p>
+                            </Banner>
+                        )}
+                        {showReplyToWarning && (
+                            <Banner
+                                type="warning"
+                                compact
+                                actions={canWriteMessages ? [{
+                                    label: t("Reply to the sender instead"),
+                                    // Inside the form: the default "submit" type would send the message.
+                                    type: "button",
+                                    onClick: replyToSenderInstead,
+                                }] : undefined}
+                            >
+                                <p>
+                                    {t("The sender could not be verified and gave another address for replies. Make sure you trust this address before sending.", {
+                                        count: suspiciousReplyToRecipients.length,
+                                    })}
+                                </p>
+                            </Banner>
+                        )}
                     </div>
                 )}
                 <div className={clsx("form-field-row", { 'form-field-row--hidden': hideFromField })}>
@@ -1316,6 +1355,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                         warning={getRecipientWarnings(currentToRecipients).length > 0}
                         getItemWarning={getRecipientChipWarning}
                         onRecipientsNamed={rememberRecipientNames}
+                        getRecipients={getAllRecipients}
                         disabled={!canWriteMessages}
                         actions={
                             <div className="form-field-options">
@@ -1342,6 +1382,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             warning={getRecipientWarnings(currentCcRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
                             onRecipientsNamed={rememberRecipientNames}
+                            getRecipients={getAllRecipients}
                             disabled={!canWriteMessages}
                             fullWidth
                             clearable
@@ -1363,6 +1404,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             warning={getRecipientWarnings(currentBccRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
                             onRecipientsNamed={rememberRecipientNames}
+                            getRecipients={getAllRecipients}
                             disabled={!canWriteMessages}
                             fullWidth
                             clearable
