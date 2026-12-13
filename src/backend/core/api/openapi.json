@@ -8931,6 +8931,13 @@
                         },
                         "description": "List of BCC recipient email addresses"
                     },
+                    "recipientNames": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "description": "Names known for some recipients, by email address (e.g. the address book entry they were picked from). Only given to the addresses the mailbox has no name for yet."
+                    },
                     "attachments": {
                         "type": "array",
                         "items": {

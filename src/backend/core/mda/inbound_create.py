@@ -29,7 +29,7 @@ from core.ai.utils import (
     is_ai_summary_enabled,
     is_auto_labels_enabled,
 )
-from core.mda.addresses import address_local_part, normalize_address
+from core.mda.addresses import normalize_address
 from core.services.importer.labels import (
     compute_labels_and_flags,
 )
@@ -384,7 +384,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 email=sender_email,
                 mailbox=mailbox,  # Associate contact with the recipient mailbox
                 defaults={
-                    "name": sender_name or address_local_part(sender_email),
+                    "name": sender_name or None,
                     "email": sender_email,  # Ensure correct casing is saved
                 },
             )
@@ -394,6 +394,12 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                     sender_email,
                     mailbox.id,
                 )
+            # The name a correspondent signs with, unless the mailbox knows
+            # them by another one. Never for the mailbox's own address: its
+            # name goes in the From of what it sends, and anyone can write a
+            # message from it.
+            elif normalize_address(sender_email) != normalize_address(str(mailbox)):
+                sender_contact.adopt_name(sender_name)
 
         except ValidationError as e:
             logger.error(
@@ -573,10 +579,7 @@ def _create_message_from_inbound(  # pylint: disable=too-many-arguments
                 recipient_contact, created = models.Contact.objects.get_or_create(
                     email=email,
                     mailbox=mailbox,  # Associate contact with the recipient mailbox
-                    defaults={
-                        "name": name or address_local_part(email),
-                        "email": email,
-                    },
+                    defaults={"name": name or None, "email": email},
                 )
                 if created:
                     logger.info(

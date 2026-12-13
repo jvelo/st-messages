@@ -140,7 +140,8 @@ class TestApiDraftAndSendMessage:
 
         assert draft_message.thread.has_attachments is False
         assert draft_message.thread.has_draft is True
-        assert draft_message.thread.sender_names == [draft_message.sender.name]
+        # An unnamed sender is listed by its local part.
+        assert draft_message.thread.sender_names == [mailbox.local_part]
 
         # check thread access was created
         assert models.ThreadAccess.objects.filter(
@@ -205,7 +206,7 @@ class TestApiDraftAndSendMessage:
         assert sent_message.thread.has_trashed is False
 
         assert sent_message.thread.has_draft is False
-        assert sent_message.thread.sender_names == [sent_message.sender.name]
+        assert sent_message.thread.sender_names == [mailbox.local_part]
         assert sent_message.thread.messaged_at is not None
 
     def test_create_draft_sets_thread_access_read_at(self, mailbox, authenticated_user):
@@ -332,7 +333,7 @@ class TestApiDraftAndSendMessage:
         assert draft_message.thread.has_draft is True
         assert draft_message.thread.sender_names == [
             message.sender.name,
-            draft_message.sender.name,
+            mailbox.local_part,
         ]
 
         message_response = client.get(
@@ -375,7 +376,7 @@ class TestApiDraftAndSendMessage:
         assert sent_message.thread.has_draft is False
         assert sent_message.thread.sender_names == [
             message.sender.name,
-            sent_message.sender.name,
+            mailbox.local_part,
         ]
         assert sent_message.thread.messaged_at is not None
 

@@ -64,6 +64,7 @@ from core.enums import (
 from core.mda.addresses import (
     AddrSpecValidator,
     address_domain,
+    address_local_part,
     ascii_lower,
     normalize_address,
     normalize_domain,
@@ -1346,6 +1347,17 @@ class Thread(BaseModel):
             )
         return ""
 
+    @staticmethod
+    def _sender_display_name(message_values):
+        """The name a thread lists a sender under: its local part if unnamed.
+
+        Senders are no longer given their local part as a name, so the thread
+        list keeps showing a short name for them rather than nothing.
+        """
+        return message_values["sender__name"] or address_local_part(
+            message_values["sender__email"]
+        )
+
     def update_stats(
         self, source_message=None, source_parsed_email=None, force_snippet=False
     ):
@@ -1377,6 +1389,7 @@ class Thread(BaseModel):
                 "has_attachments",
                 "created_at",
                 "sender__name",
+                "sender__email",
             )
             # ``id`` tie-break so messages sharing a ``created_at`` (bulk
             # imports) are ordered deterministically — the snippet derivation
@@ -1555,15 +1568,11 @@ class Thread(BaseModel):
 
             # Set sender names (first and last sender names)
             sender_names = None
-            if len(active_messages) > 0:
+            listed_messages = active_messages or message_data
+            if listed_messages:
                 sender_names = [
-                    active_messages[0]["sender__name"],
-                    active_messages[-1]["sender__name"],
-                ]
-            elif len(message_data) > 0:
-                sender_names = [
-                    message_data[0]["sender__name"],
-                    message_data[-1]["sender__name"],
+                    self._sender_display_name(listed_messages[0]),
+                    self._sender_display_name(listed_messages[-1]),
                 ]
 
             if sender_names:
@@ -2232,6 +2241,35 @@ class Contact(BaseModel):
 
     def __repr__(self):
         return str(self)
+
+    @staticmethod
+    def is_name_made_up(name, email):
+        """Whether *name* says nothing the address does not already say.
+
+        Contacts used to be created with the local part of their address, or
+        the address itself, as their name. Such a name went out in the headers
+        of the messages sent to them as if someone had chosen it.
+        """
+        name = ascii_lower((name or "").strip())
+        return not name or name in {
+            ascii_lower(email),
+            ascii_lower(address_local_part(email)),
+        }
+
+    def adopt_name(self, name):
+        """Take *name* when the contact has no real name yet, and save it.
+
+        A real name is never replaced: the one the people using the mailbox
+        know a correspondent by stays, whatever a later message or address
+        book says. Returns whether the name changed.
+        """
+        if self.is_name_made_up(name, self.email) or not self.is_name_made_up(
+            self.name, self.email
+        ):
+            return False
+        self.name = name.strip()
+        self.save(update_fields=["name", "updated_at"])
+        return True
 
 
 class MessageRecipient(BaseModel):

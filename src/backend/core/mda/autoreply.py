@@ -213,7 +213,7 @@ def _create_reply_record_from_template(
     mailbox_contact, _ = models.Contact.objects.get_or_create(
         email=mailbox_email,
         mailbox=mailbox,
-        defaults={"name": mailbox.contact.name if mailbox.contact else mailbox_email},
+        defaults={"name": mailbox.contact.name if mailbox.contact else None},
     )
 
     # 2. Build subject with Re: prefix

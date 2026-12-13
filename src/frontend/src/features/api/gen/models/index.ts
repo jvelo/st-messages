@@ -55,6 +55,7 @@ export * from "./draft_create403";
 export * from "./draft_create404";
 export * from "./draft_message_request_request";
 export * from "./draft_message_request_request_attachments_item";
+export * from "./draft_message_request_request_recipient_names";
 export * from "./draft_placeholders_retrieve200";
 export * from "./draft_update2400";
 export * from "./draft_update2403";
