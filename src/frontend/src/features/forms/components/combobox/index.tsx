@@ -65,6 +65,12 @@ export type ComboBoxProps =  {
      */
     fallbackSection?: { title: string, options: Option[], limit?: number },
     /**
+     * Called with an option being picked, from the menu or with Tab. Returns
+     * true when it took care of the option itself (a group turned into its
+     * members, say): no chip is added for it then.
+     */
+    onOptionPick?: (option: Option) => boolean,
+    /**
      * Lets the chips be dragged, with a mouse or after a long press, the
      * selected ones together: to reorder them, or into another combobox of
      * the same group, which moves them there, also when it belongs to another
@@ -93,7 +99,7 @@ export const ComboBox = (props: ComboBoxProps) => {
     const wrapperRef = useRef<HTMLDivElement>(null);
     // `className` is merged into the root classes below instead of being
     // spread, otherwise a caller-provided value would replace `c__combobox`.
-    const { valueTransformer, splitValues = splitOnSeparators, getItemWarning, getOptionAction, fallbackSection, dragGroup, className, variant = "floating", actions, ...fieldProps } = props;
+    const { valueTransformer, splitValues = splitOnSeparators, getItemWarning, getOptionAction, fallbackSection, onOptionPick, dragGroup, className, variant = "floating", actions, ...fieldProps } = props;
     const fallbackSectionTitleId = useId();
     const removeHintId = useId();
     const valueRowRef = useRef<HTMLDivElement>(null);
@@ -205,7 +211,7 @@ export const ComboBox = (props: ComboBoxProps) => {
     const pickOption = (option: Option) => {
         // An option may carry a value the transformer would change (e.g. its
         // case): added like typed input, canonicalized.
-        addValues([optionValue(option)]);
+        if (!onOptionPick?.(option)) addValues([optionValue(option)]);
         changeInputValue('');
     };
 

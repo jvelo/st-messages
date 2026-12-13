@@ -188,6 +188,19 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
         setDraftState(next);
         onDraftChange?.(next);
     };
+    // Names of the recipients picked from a suggestion, by address key: the
+    // draft gives them to the correspondents the mailbox has no name for.
+    const recipientNamesRef = useRef(new Map<string, string>());
+    const rememberRecipientNames = (names: Record<string, string>) => {
+        Object.entries(names).forEach(([email, name]) => {
+            recipientNamesRef.current.set(MailHelper.addressKey(email), name);
+        });
+    };
+    const getRecipientNames = (recipients: string[]): Record<string, string> =>
+        Object.fromEntries(recipients.flatMap((email) => {
+            const name = recipientNamesRef.current.get(MailHelper.addressKey(email));
+            return name ? [[email, name]] : [];
+        }));
     const effectiveMailbox = mailboxOverride ?? selectedMailbox;
     const effectiveThread = threadOverride === undefined ? selectedThread : threadOverride;
     const [preferredSendMode, setPreferredSendMode] = useState<PreferSendMode>(() => {
@@ -901,6 +914,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
             to: data.to,
             cc: data.cc ?? [],
             bcc: data.bcc ?? [],
+            recipientNames: getRecipientNames([...data.to, ...(data.cc ?? []), ...(data.bcc ?? [])]),
             subject: data.subject,
             senderId: data.from,
             parentId: parentMessage?.id ?? draft?.parent_id,
@@ -1301,6 +1315,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                         state={getRecipientLimitState(currentToRecipients)}
                         warning={getRecipientWarnings(currentToRecipients).length > 0}
                         getItemWarning={getRecipientChipWarning}
+                        onRecipientsNamed={rememberRecipientNames}
                         disabled={!canWriteMessages}
                         actions={
                             <div className="form-field-options">
@@ -1326,6 +1341,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             state={getRecipientLimitState(currentCcRecipients)}
                             warning={getRecipientWarnings(currentCcRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
+                            onRecipientsNamed={rememberRecipientNames}
                             disabled={!canWriteMessages}
                             fullWidth
                             clearable
@@ -1346,6 +1362,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             state={getRecipientLimitState(currentBccRecipients)}
                             warning={getRecipientWarnings(currentBccRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
+                            onRecipientsNamed={rememberRecipientNames}
                             disabled={!canWriteMessages}
                             fullWidth
                             clearable

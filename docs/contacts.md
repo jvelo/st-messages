@@ -31,6 +31,19 @@ holds a Contacts credential.
 
 Messages never writes to a group, and sends nothing about the mailboxes.
 
+## Recipient suggestions
+
+The recipient field keeps offering the correspondents of the mailbox written
+from, searched in the browser as the user types. From two characters on, and
+once the user pauses, the address book is searched too: its people come
+first, in the order Contacts ranks them, then the correspondents it does not
+hold. An address is never listed twice.
+
+The name a suggestion shows goes with the recipient picked from it, in the
+`recipientNames` of the draft. It only names a correspondent the mailbox has
+no real name for yet: the name the mailbox already uses is never replaced,
+and is the one sent in the headers.
+
 ## Authentication
 
 `CONTACTS_AUTH_MODE` selects how Messages calls Contacts. Both modes sit behind
