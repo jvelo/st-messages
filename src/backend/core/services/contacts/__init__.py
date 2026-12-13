@@ -1,0 +1,27 @@
+"""Contacts, the address book of La Suite (suiteterritoriale/contacts).
+
+The address book follows the person, not the mailbox: Messages reads the one
+of the user (people and groups, to suggest recipients) and adds people to it,
+whatever mailbox they write from. The correspondents of a mailbox stay in
+Messages.
+"""
+
+from core.services.contacts.client import (
+    AddressBookEntry,
+    ContactsClient,
+    ContactsRequestError,
+    ContactsUnavailableError,
+    GroupMembers,
+    get_contacts_client,
+    is_contacts_enabled,
+)
+
+__all__ = [
+    "AddressBookEntry",
+    "ContactsClient",
+    "ContactsRequestError",
+    "ContactsUnavailableError",
+    "GroupMembers",
+    "get_contacts_client",
+    "is_contacts_enabled",
+]

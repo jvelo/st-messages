@@ -12,6 +12,7 @@ from rest_framework.permissions import AllowAny
 from core.ai.utils import is_ai_enabled, is_ai_summary_enabled, is_auto_labels_enabled
 from core.enums import ServiceMessageVariantChoices
 from core.models import SiteConfiguration
+from core.services.contacts import is_contacts_enabled
 from core.services.identity.keycloak import is_mandatory_totp_enabled
 
 
@@ -103,6 +104,14 @@ CONFIG_ENTRIES = (
         },
         getter=_get_drive_config,
         required=False,
+    ),
+    ConfigEntry(
+        "CONTACTS_ENABLED",
+        {
+            "type": "boolean",
+            "description": "Whether recipients are also searched in Contacts",
+        },
+        getter=is_contacts_enabled,
     ),
     ConfigEntry("SCHEMA_CUSTOM_ATTRIBUTES_USER", {"type": "object"}),
     ConfigEntry("SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN", {"type": "object"}),

@@ -20,7 +20,12 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 
 from core import enums, models
-from core.mda.addresses import ascii_lower, normalize_address, normalize_domain
+from core.mda.addresses import (
+    AddrSpecValidator,
+    ascii_lower,
+    normalize_address,
+    normalize_domain,
+)
 from core.mda.dispatch_webhooks import (
     VALID_FORMATS,
 )
@@ -3699,3 +3704,53 @@ class PushChannelCreateSerializer(PushDeviceRegistrationSerializer):
     """
 
     type = serializers.ChoiceField(choices=[enums.ChannelTypes.PUSH])
+
+
+class AddressBookEntrySerializer(serializers.Serializer):
+    """A person or a group of the address book of the user, kept by Contacts."""
+
+    id = serializers.CharField(read_only=True)
+    kind = serializers.ChoiceField(
+        choices=enums.AddressBookEntryKindChoices.choices,
+        read_only=True,
+        help_text="A person or a group",
+    )
+    name = serializers.CharField(read_only=True)
+    email = serializers.CharField(
+        read_only=True,
+        allow_null=True,
+        help_text="The preferred address, if any",
+    )
+    members_count = serializers.IntegerField(
+        read_only=True,
+        allow_null=True,
+        help_text="For a group, the members the user sees",
+    )
+    is_organization = serializers.BooleanField(
+        read_only=True,
+        help_text="Kept by the organization rather than by the user",
+    )
+
+
+class AddressBookGroupMembersSerializer(serializers.Serializer):
+    """A group of the address book and its members."""
+
+    group = AddressBookEntrySerializer(read_only=True)
+    members = AddressBookEntrySerializer(
+        many=True,
+        read_only=True,
+        help_text="In alphabetical order, also those without an address",
+    )
+    count = serializers.IntegerField(
+        read_only=True,
+        help_text="All the members the user sees, also those not listed",
+    )
+
+
+class AddressBookContactCreateSerializer(serializers.Serializer):
+    """An address to add to the address book of the user."""
+
+    email = serializers.CharField(max_length=254, validators=[AddrSpecValidator()])
+    name = serializers.CharField(
+        max_length=255, required=False, allow_blank=True, default=""
+    )

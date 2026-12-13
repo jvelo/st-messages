@@ -35,6 +35,7 @@ pytestmark = pytest.mark.django_db
     FEATURE_THREAD_SNIPPET=True,
     FEATURE_MAILDOMAIN_MANAGE_TOTP=False,
     DRIVE_CONFIG={"base_url": None, "app_name": "Drive"},
+    CONTACTS_BASE_URL=None,
     MAX_OUTGOING_ATTACHMENT_SIZE=20971520,  # 20MB
     MAX_OUTGOING_BODY_SIZE=5242880,  # 5MB
     MAX_RECIPIENTS_PER_MESSAGE=42,
@@ -75,6 +76,7 @@ def test_api_config(is_authenticated):
         "FEATURE_THREAD_SPLIT": True,
         "FEATURE_THREAD_SNIPPET": True,
         "FEATURE_MAILDOMAIN_MANAGE_TOTP": False,
+        "CONTACTS_ENABLED": False,
         "SCHEMA_CUSTOM_ATTRIBUTES_USER": {},
         "SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN": {},
         "MAX_OUTGOING_ATTACHMENT_SIZE": 20971520,

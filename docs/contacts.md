@@ -1,0 +1,65 @@
+# Contacts integration
+
+Messages can work with [Contacts](https://github.com/suiteterritoriale/contacts),
+the address book of La Suite. This document describes what Messages asks
+Contacts, how it authenticates, and how it behaves when Contacts is
+unavailable. The settings are listed in [env.md](env.md#contacts).
+
+## Two kinds of addresses
+
+- **The address book of the user**, kept by Contacts: their personal contacts,
+  those of their organization, and groups. It follows the person, whatever
+  mailbox they write from. Two people using the same shared mailbox each see
+  their own address book.
+- **The correspondents of a mailbox**, kept by Messages: every address the
+  mailbox received mail from or wrote to. They are shared by everyone using
+  the mailbox, and stay in Messages.
+
+Messages never copies one into the other. Whether an address is in the address
+book is known by asking Contacts, comparing addresses.
+
+## What Messages asks Contacts
+
+All calls go through the backend: the frontend never calls Contacts, and never
+holds a Contacts credential.
+
+| Messages endpoint | Contacts endpoint | Purpose |
+|-------------------|-------------------|---------|
+| `GET /api/v1.0/address-book/search/?q=` | `GET /external_api/v1.0/search/` | People and groups matching what the user types in a recipient field. |
+| `GET /api/v1.0/address-book/groups/{id}/members/` | `GET /external_api/v1.0/groups/{id}/members/` | The members of a group picked as recipient. |
+| `POST /api/v1.0/address-book/contacts/` | `POST /external_api/v1.0/contacts/` | "Add to contacts" on an address. |
+
+Messages never writes to a group, and sends nothing about the mailboxes.
+
+## Authentication
+
+`CONTACTS_AUTH_MODE` selects how Messages calls Contacts. Both modes sit behind
+the same client (`core.services.contacts`), and Contacts answers with what this
+user sees there either way.
+
+- **`token`**: Messages forwards the access token of the user's session, which
+  Contacts introspects. Requires `OIDC_STORE_ACCESS_TOKEN` (and
+  `OIDC_STORE_REFRESH_TOKEN` past the first token), and the Messages client id
+  in the `OIDC_RS_ALLOWED_AUDIENCES` of Contacts. The session may still trust
+  a token Contacts already finds expired: on a `401`, Messages refreshes the
+  token once and retries.
+- **`channel`**: Messages authenticates as itself with a Contacts channel
+  (`X-Channel-Id` and `X-API-Key` headers), and names the user with
+  `on_behalf_of` (their email). This is the intended production setup, as for
+  the calendar. It needs Contacts to accept a channel on the three endpoints
+  above, which it does not yet.
+
+## When Contacts is unavailable
+
+Contacts is never needed to write or send a message. When it is off,
+unreachable, failing or refusing Messages, the address book endpoints answer
+`503` and the recipient field keeps offering the mailbox's own
+correspondents.
+
+- Each call times out after `CONTACTS_TIMEOUT` seconds.
+- Once calls keep failing (timeouts, connection errors, `5xx`), Contacts is
+  left alone for `CONTACTS_UNAVAILABLE_COOLDOWN` seconds, so that the
+  recipient field does not wait for it on every keystroke. A refused token or
+  channel (`401`, `403`) or a throttled user (`429`) only affects that call.
+- What the user types never reaches the logs: failures are logged by kind and
+  status code, without the URL.

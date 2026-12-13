@@ -5,6 +5,11 @@ from django.urls import include, path
 
 from rest_framework.routers import DefaultRouter
 
+from core.api.viewsets.address_book import (
+    AddressBookContactsView,
+    AddressBookGroupMembersView,
+    AddressBookSearchView,
+)
 from core.api.viewsets.blob import BlobViewSet
 from core.api.viewsets.calendar import (
     CalendarAddEventView,
@@ -269,6 +274,21 @@ urlpatterns = [
         f"api/{settings.API_VERSION}/flag/",
         ChangeFlagView.as_view(),
         name="change-flag",
+    ),
+    path(
+        f"api/{settings.API_VERSION}/address-book/search/",
+        AddressBookSearchView.as_view(),
+        name="address-book-search",
+    ),
+    path(
+        f"api/{settings.API_VERSION}/address-book/groups/<uuid:group_id>/members/",
+        AddressBookGroupMembersView.as_view(),
+        name="address-book-group-members",
+    ),
+    path(
+        f"api/{settings.API_VERSION}/address-book/contacts/",
+        AddressBookContactsView.as_view(),
+        name="address-book-contacts",
     ),
     path(
         f"api/{settings.API_VERSION}/draft/",

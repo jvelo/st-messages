@@ -572,3 +572,10 @@ class TrashbinAllowEmpty(StrEnum):
     ADMIN = "admin"
     #: Mailbox role EDITOR and above.
     EDITOR = "editor"
+
+
+class AddressBookEntryKindChoices(models.TextChoices):
+    """Kinds of the entries of an address book, as JSContact names them."""
+
+    INDIVIDUAL = "individual", "individual"
+    GROUP = "group", "group"

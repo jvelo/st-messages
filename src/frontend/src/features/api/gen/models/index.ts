@@ -6,6 +6,11 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 
+export * from "./address_book_contact_create_request";
+export * from "./address_book_entry";
+export * from "./address_book_entry_kind_enum";
+export * from "./address_book_group_members";
+export * from "./address_book_search_params";
 export * from "./admin_import_run";
 export * from "./admin_import_run_created_by";
 export * from "./admin_import_run_failure_reasons";

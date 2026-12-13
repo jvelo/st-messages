@@ -6,6 +6,157 @@
         "description": "This is the messages API schema."
     },
     "paths": {
+        "/api/v1.0/address-book/contacts/": {
+            "post": {
+                "operationId": "address_book_add_contact",
+                "description": "Add the address to the personal contacts of the user, once.\n\nFrom any mailbox, the contact goes to the user who asks, not to the\nother people using the mailbox.",
+                "tags": [
+                    "third-party/contacts"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddressBookContactCreateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddressBookContactCreateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddressBookEntry"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddressBookEntry"
+                                }
+                            }
+                        },
+                        "description": "The user already sees a contact for this address"
+                    },
+                    "400": {
+                        "description": "Contacts refuses this address"
+                    },
+                    "503": {
+                        "description": "Contacts is unavailable"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/address-book/groups/{group_id}/members/": {
+            "get": {
+                "operationId": "address_book_group_members",
+                "description": "The group and its members, as many as a message may have recipients.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "group_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "third-party/contacts"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddressBookGroupMembers"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "The user sees no such group"
+                    },
+                    "503": {
+                        "description": "Contacts is unavailable"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/address-book/search/": {
+            "get": {
+                "operationId": "address_book_search",
+                "description": "People and groups of the user matching ``q``, best first.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "Up to 50"
+                    },
+                    {
+                        "in": "query",
+                        "name": "q",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "What is typed",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "third-party/contacts"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AddressBookEntry"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "503": {
+                        "description": "Contacts is unavailable"
+                    }
+                }
+            }
+        },
         "/api/v1.0/blob/{id}/download/": {
             "get": {
                 "operationId": "blob_download_retrieve",
@@ -271,6 +422,11 @@
                                             ],
                                             "readOnly": true
                                         },
+                                        "CONTACTS_ENABLED": {
+                                            "type": "boolean",
+                                            "description": "Whether recipients are also searched in Contacts",
+                                            "readOnly": true
+                                        },
                                         "SCHEMA_CUSTOM_ATTRIBUTES_USER": {
                                             "type": "object",
                                             "readOnly": true
@@ -490,6 +646,7 @@
                                         "FEATURE_AI_SUMMARY",
                                         "FEATURE_AI_AUTOLABELS",
                                         "FEATURE_MAILBOX_ADMIN_CHANNELS",
+                                        "CONTACTS_ENABLED",
                                         "SCHEMA_CUSTOM_ATTRIBUTES_USER",
                                         "SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN",
                                         "MAX_OUTGOING_ATTACHMENT_SIZE",
@@ -8069,6 +8226,113 @@
     },
     "components": {
         "schemas": {
+            "AddressBookContactCreateRequest": {
+                "type": "object",
+                "description": "An address to add to the address book of the user.",
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 254
+                    },
+                    "name": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 255
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
+            "AddressBookEntry": {
+                "type": "object",
+                "description": "A person or a group of the address book of the user, kept by Contacts.",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "kind": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEntryKindEnum"
+                            }
+                        ],
+                        "readOnly": true,
+                        "description": "A person or a group\n\n* `individual` - individual\n* `group` - group"
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "email": {
+                        "type": "string",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "The preferred address, if any"
+                    },
+                    "members_count": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "For a group, the members the user sees"
+                    },
+                    "is_organization": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Kept by the organization rather than by the user"
+                    }
+                },
+                "required": [
+                    "email",
+                    "id",
+                    "is_organization",
+                    "kind",
+                    "members_count",
+                    "name"
+                ]
+            },
+            "AddressBookEntryKindEnum": {
+                "enum": [
+                    "individual",
+                    "group"
+                ],
+                "type": "string",
+                "description": "* `individual` - individual\n* `group` - group"
+            },
+            "AddressBookGroupMembers": {
+                "type": "object",
+                "description": "A group of the address book and its members.",
+                "properties": {
+                    "group": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEntry"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "members": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AddressBookEntry"
+                        },
+                        "readOnly": true,
+                        "description": "In alphabetical order, also those without an address"
+                    },
+                    "count": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "All the members the user sees, also those not listed"
+                    }
+                },
+                "required": [
+                    "count",
+                    "group",
+                    "members"
+                ]
+            },
             "AdminImportRun": {
                 "type": "object",
                 "description": "An import run listed among every import of a mail domain.\n\nA domain-wide list mixes mailboxes and launchers, so each row also says\nwhich mailbox it fills and who started it. ``mailbox`` stays the bare id:\nacting on the run goes through ``/mailboxes/{mailbox}/imports/{id}/``.",

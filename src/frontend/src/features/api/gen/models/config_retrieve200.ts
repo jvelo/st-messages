@@ -26,6 +26,8 @@ export type ConfigRetrieve200 = {
   readonly FEATURE_MAILBOX_ADMIN_CHANNELS: readonly string[];
   /** The URLs of the Drive external service. */
   readonly DRIVE?: ConfigRetrieve200DRIVE;
+  /** Whether recipients are also searched in Contacts */
+  readonly CONTACTS_ENABLED: boolean;
   readonly SCHEMA_CUSTOM_ATTRIBUTES_USER: ConfigRetrieve200SCHEMACUSTOMATTRIBUTESUSER;
   readonly SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN: ConfigRetrieve200SCHEMACUSTOMATTRIBUTESMAILDOMAIN;
   /** Maximum size in bytes for outgoing email attachments */

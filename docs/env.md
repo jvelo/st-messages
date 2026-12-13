@@ -700,6 +700,31 @@ Files saved to Drive go through Drive's upload screening
 (e.g. `.html` or extension-less files with the default allowlist) cannot
 be saved there.
 
+#### Contacts
+
+Recipient suggestions from the address book of the user (people and groups),
+and an "Add to contacts" button on addresses. See [contacts.md](contacts.md).
+
+| Variable | Default | Description | Required |
+|----------|---------|-------------|----------|
+| `CONTACTS_BASE_URL` | None | Base URL of the Contacts instance. The integration is off while unset. | Optional |
+| `CONTACTS_AUTH_MODE` | `token` | `token`: Messages calls Contacts as the user, with the access token of their session (needs `OIDC_STORE_ACCESS_TOKEN`, and `OIDC_STORE_REFRESH_TOKEN` past the first token). `channel`: Messages calls Contacts with a channel, on behalf of the user (by email). Any other value is rejected at startup. | Optional |
+| `CONTACTS_CHANNEL_ID` | None | Id of the Contacts channel, in `channel` mode | Optional |
+| `CONTACTS_CHANNEL_API_KEY` | None | API key of the Contacts channel, in `channel` mode. Supports `_FILE`. | Optional |
+| `CONTACTS_TIMEOUT` | `2.0` | Timeout in seconds of a call to Contacts. The recipient field waits for it while the user types. | Optional |
+| `CONTACTS_UNAVAILABLE_COOLDOWN` | `30` | Seconds during which Contacts is no longer called once it keeps failing (timeouts, errors). The mailbox's own suggestions still show. | Optional |
+
+In `token` mode, the integration needs on the Contacts instance:
+
+| Contacts variable | Value | Why |
+|-------------------|-------|-----|
+| `OIDC_RS_ALLOWED_AUDIENCES` | Must include the OIDC client id of Messages | Contacts rejects tokens issued to other audiences. |
+
+`channel` mode needs Contacts to accept a channel on its search, group
+members and add contact endpoints, which it does not yet: only its
+interactions endpoint does. The channel will then need the `contacts:read`
+and `groups:read` scopes, and one to add contacts.
+
 ### Identity Provider (Keycloak)
 
 Used for provisioning-side operations against Keycloak (e.g. toggling

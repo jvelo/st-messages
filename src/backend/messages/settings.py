@@ -1138,6 +1138,9 @@ class Base(Configuration):
             environ_name="SPECTACULAR_SETTINGS_ENABLE_DJANGO_DEPLOY_CHECK",
         ),
         "COMPONENT_SPLIT_REQUEST": True,
+        "ENUM_NAME_OVERRIDES": {
+            "AddressBookEntryKindEnum": "core.enums.AddressBookEntryKindChoices",
+        },
         # OTHER SETTINGS
         "SWAGGER_UI_DIST": "SIDECAR",  # shorthand to use the sidecar instead
         "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
@@ -1622,6 +1625,34 @@ class Base(Configuration):
         "preview_url": "/media/preview/item",
     }
 
+    # 2. Contacts - https://github.com/suiteterritoriale/contacts
+    # The address book of the user: searched for recipients, with its
+    # groups, and added to. Off while CONTACTS_BASE_URL is unset.
+    CONTACTS_BASE_URL = values.Value(
+        None, environ_name="CONTACTS_BASE_URL", environ_prefix=None
+    )
+    # "token": as the user, with the access token of their session (needs
+    # OIDC_STORE_ACCESS_TOKEN). "channel": as Messages, on behalf of the
+    # user, through a Contacts channel.
+    CONTACTS_AUTH_MODE = values.Value(
+        "token", environ_name="CONTACTS_AUTH_MODE", environ_prefix=None
+    )
+    CONTACTS_CHANNEL_ID = values.Value(
+        None, environ_name="CONTACTS_CHANNEL_ID", environ_prefix=None
+    )
+    CONTACTS_CHANNEL_API_KEY = SecretFileValue(
+        None, environ_name="CONTACTS_CHANNEL_API_KEY", environ_prefix=None
+    )
+    # Short: the recipient field waits for it while the user types.
+    CONTACTS_TIMEOUT = values.FloatValue(
+        2.0, environ_name="CONTACTS_TIMEOUT", environ_prefix=None
+    )
+    # How long Contacts is left alone once it keeps failing, so that the
+    # recipient field does not wait for it on every keystroke.
+    CONTACTS_UNAVAILABLE_COOLDOWN = values.PositiveIntegerValue(
+        30, environ_name="CONTACTS_UNAVAILABLE_COOLDOWN", environ_prefix=None
+    )
+
     # pylint: disable=invalid-name
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1763,6 +1794,9 @@ class Base(Configuration):
                 "OIDC_STORE_REFRESH_TOKEN_KEY must be set when "
                 "OIDC_STORE_REFRESH_TOKEN is enabled."
             )
+
+        if cls.CONTACTS_AUTH_MODE not in ("token", "channel"):
+            raise ValueError('CONTACTS_AUTH_MODE must be "token" or "channel".')
 
         # Push gateway config consistency. Each gateway's settings are a
         # unit: its sender only goes live once the full group is set
