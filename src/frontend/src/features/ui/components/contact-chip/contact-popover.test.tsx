@@ -86,8 +86,12 @@ const renderChip = async (
 const actionButton = (label: string) => document.querySelector<HTMLButtonElement>(
     `.contact-popover__identity-actions button[aria-label="${label}"]`
 );
-const nameInput = () => document.querySelector<HTMLInputElement>(".contact-popover__form input");
-const submitButton = () => document.querySelector<HTMLButtonElement>('.contact-popover__form button[type="submit"]');
+const nameInput = () => document.querySelector<HTMLInputElement>(".contact-popover__name-input");
+const shownName = () => document.querySelector(".contact-popover__identity-name")?.textContent ?? null;
+const submitButton = () => document.querySelector<HTMLButtonElement>(
+    'form.contact-popover__identity .contact-popover__identity-actions button[type="submit"]'
+);
+const isOpen = () => document.querySelector(".contact-popover") !== null;
 
 const click = async (button: HTMLElement) => {
     await act(async () => {
@@ -149,7 +153,12 @@ describe("ContactPopover, the address book of the user", () => {
         expect(new URL(requests("GET")[0].url, window.location.origin).searchParams.get("email")).toBe(JEAN.email);
         expect(actionButton("Edit the contact")).toBeNull();
         await click(actionButton("Add to contacts")!);
+        // The name turns into the field, the address staying below.
+        expect(shownName()).toBeNull();
         expect(nameInput()!.value).toBe(JEAN.name);
+        expect(document.activeElement).toBe(nameInput());
+        expect(document.querySelector("form .contact-popover__identity-email span")?.textContent).toBe(JEAN.email);
+        expect(submitButton()!.getAttribute("aria-label")).toBe("Add to contacts");
         await typeInto(nameInput()!, " Jean Dupont (DSI) ");
         await click(submitButton()!);
 
@@ -159,8 +168,29 @@ describe("ContactPopover, the address book of the user", () => {
         expect(await textOf(addToast.mock.calls[0][0])).toBe("{{email}} added to your contacts.");
         // Now in the address book: renamed, not added again.
         expect(nameInput()).toBeNull();
+        expect(shownName()).toBe(JEAN.name);
         expect(actionButton("Add to contacts")).toBeNull();
         expect(actionButton("Edit the contact")).not.toBeNull();
+    });
+
+    it("gives up the edit, with its button or Escape, the popover staying open", async () => {
+        answerLookup = async () => json(200, { contact: JEAN_CONTACT });
+        await renderChip(JEAN);
+
+        await click(actionButton("Edit the contact")!);
+        await typeInto(nameInput()!, "Someone else");
+        await click(actionButton("Cancel")!);
+        expect(nameInput()).toBeNull();
+        expect(shownName()).toBe(JEAN.name);
+
+        await click(actionButton("Edit the contact")!);
+        expect(nameInput()!.value).toBe(JEAN.name);
+        await act(async () => {
+            nameInput()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        expect(nameInput()).toBeNull();
+        expect(isOpen()).toBe(true);
+        expect(requests("PATCH")).toEqual([]);
     });
 
     it("prefills no name made of the address", async () => {
@@ -200,6 +230,7 @@ describe("ContactPopover, the address book of the user", () => {
         expect(actionButton("Add to contacts")).toBeNull();
         await click(actionButton("Edit the contact")!);
         expect(nameInput()!.value).toBe("Jean D.");
+        expect(submitButton()!.getAttribute("aria-label")).toBe("Save");
         await typeInto(nameInput()!, "Jean Dupont");
         await click(submitButton()!);
 

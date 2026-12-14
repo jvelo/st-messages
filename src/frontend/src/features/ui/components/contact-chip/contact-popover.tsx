@@ -86,29 +86,36 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
     const statusConfig = deliveryStatus ? getStatusConfig(deliveryStatus.status, t) : null;
     const showDeliverySection = statusConfig !== null;
 
+    const avatar = <UserAvatar fullName={contact.name || contact.email} size="large" />;
+    const email = (
+        <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
+            <span>{contact.email}</span>
+            <Icon name={copied ? 'check' : 'copy'} className="contact-popover__copy-icon" type={IconType.OUTLINED} size={IconSize.SMALL} />
+        </button>
+    );
+
     return (
         <div className="contact-popover">
-            <div className="contact-popover__identity">
-                <UserAvatar fullName={contact.name || contact.email} size="large" />
-                <div className="contact-popover__identity-info">
-                    <p title={contact.name || contact.email}>
-                        <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
-                    </p>
-                    <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
-                        <span>{contact.email}</span>
-                        <Icon name={copied ? 'check' : 'copy'} className="contact-popover__copy-icon" type={IconType.OUTLINED} size={IconSize.SMALL} />
-                    </button>
-                </div>
-                {!isEditing && (
-                    <AddressBookActions addressBook={addressBook} onEdit={() => setIsEditing(true)} />
-                )}
-            </div>
-            {isEditing && addressBook.entry !== undefined && (
+            {isEditing && addressBook.entry !== undefined ? (
+                // The name, edited in place.
                 <AddressBookContactForm
                     contact={contact}
                     entry={addressBook.entry}
+                    avatar={avatar}
+                    email={email}
                     onClose={() => setIsEditing(false)}
                 />
+            ) : (
+                <div className="contact-popover__identity">
+                    {avatar}
+                    <div className="contact-popover__identity-info">
+                        <p title={contact.name || contact.email}>
+                            <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
+                        </p>
+                        {email}
+                    </div>
+                    <AddressBookActions addressBook={addressBook} onEdit={() => setIsEditing(true)} />
+                </div>
             )}
             {senderUserName && (
                 <div className="contact-popover__sender-user">
