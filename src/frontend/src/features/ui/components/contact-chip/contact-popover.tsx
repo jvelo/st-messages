@@ -1,4 +1,4 @@
-import { Correspondent, useAddressBookAddContact } from "@/features/api/gen";
+import { Correspondent } from "@/features/api/gen";
 import { Button, IconSize, IconType, UserAvatar } from "@gouvfr-lasuite/ui-components";
 import { Icon } from "@/features/ui/components/icon";
 import { Popover, PopoverProps } from "react-aria-components";
@@ -8,7 +8,8 @@ import clsx from "clsx";
 import { handle } from "@/features/utils/errors";
 import MailHelper from "@/features/utils/mail-helper";
 import { useConfig } from "@/features/providers/config";
-import { addToast, ToasterItem } from "@/features/ui/components/toaster";
+import { AddressBookContactForm } from "./address-book-contact-form";
+import { useAddressBookContact, type AddressBookContact } from "./use-address-book-contact";
 import type { ContactChipDeliveryStatus, ContactChipDeliveryAction } from "./index";
 
 type ContactPopoverProps = PopoverProps & {
@@ -39,13 +40,29 @@ const getStatusConfig = (
     }
 };
 
-export const ContactPopover = ({ contact, senderUserName, deliveryStatus, deliveryActions, isUser = false, ...popoverProps }: ContactPopoverProps) => {
+export const ContactPopover = ({ contact, senderUserName, deliveryStatus, deliveryActions, isUser = false, ...popoverProps }: ContactPopoverProps) => (
+    <Popover {...popoverProps}>
+        {/* Only rendered while open: the address book is not looked up
+            for every chip of a thread. */}
+        <ContactCard
+            contact={contact}
+            senderUserName={senderUserName}
+            deliveryStatus={deliveryStatus}
+            deliveryActions={deliveryActions}
+            isUser={isUser}
+        />
+    </Popover>
+);
+
+type ContactCardProps = Omit<ContactPopoverProps, keyof PopoverProps>;
+
+const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions, isUser = false }: ContactCardProps) => {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
-    // Kept here, mounted with the chip, to outlive a closing of the popover.
-    const [isInContacts, setIsInContacts] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    // The user's own address is not added to their own contacts.
+    const addressBook = useAddressBookContact(contact.email, !isUser);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-    const popoverRef = useRef<HTMLDivElement>(null);
 
     const handleCopy = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.preventDefault();
@@ -70,132 +87,142 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
     const showDeliverySection = statusConfig !== null;
 
     return (
-        <Popover {...popoverProps}>
-            <div ref={popoverRef} className="contact-popover">
-                <div className="contact-popover__identity">
-                    <UserAvatar fullName={contact.name || contact.email} size="large" />
-                    <div className="contact-popover__identity-info">
-                        <p title={contact.name || contact.email}>
-                            <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
-                        </p>
-                        <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
-                            <span>{contact.email}</span>
-                            <Icon name={copied ? 'check' : 'copy'} className="contact-popover__copy-icon" type={IconType.OUTLINED} size={IconSize.SMALL} />
-                        </button>
-                    </div>
+        <div className="contact-popover">
+            <div className="contact-popover__identity">
+                <UserAvatar fullName={contact.name || contact.email} size="large" />
+                <div className="contact-popover__identity-info">
+                    <p title={contact.name || contact.email}>
+                        <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
+                    </p>
+                    <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
+                        <span>{contact.email}</span>
+                        <Icon name={copied ? 'check' : 'copy'} className="contact-popover__copy-icon" type={IconType.OUTLINED} size={IconSize.SMALL} />
+                    </button>
                 </div>
-                {!isUser && (
-                    <AddToContactsButton
-                        contact={contact}
-                        isInContacts={isInContacts}
-                        onAdded={() => setIsInContacts(true)}
-                    />
-                )}
-                {senderUserName && (
-                    <div className="contact-popover__sender-user">
-                        <Icon name="person" type={IconType.FILLED} size={IconSize.SMALL} className="contact-popover__sender-user-icon" />
-                        <span>{t('Sent by {{name}}', { name: senderUserName })}</span>
-                    </div>
-                )}
-                {showDeliverySection && statusConfig && (
-                    <div className="contact-popover__delivery">
-                        <div className="contact-popover__delivery-row">
-                            <div className="contact-popover__delivery-info">
-                                <Icon
-                                    name={statusConfig.icon}
-                                    type={IconType.OUTLINED}
-                                    size={IconSize.SMALL}
-                                    className={clsx("contact-popover__delivery-icon", `contact-popover__delivery-icon--${statusConfig.variant}`)}
-                                />
-                                <span className="contact-popover__delivery-label">{statusConfig.label}</span>
-                            </div>
-                            {deliveryActions && deliveryActions.length > 0 && (
-                            <div className="contact-popover__delivery-actions">
-                                {deliveryActions.map((action, index) => (
-                                    <Button
-                                        key={index}
-                                        size="nano"
-                                        color="neutral"
-                                        variant="secondary"
-                                        onClick={action.onClick}
-                                    >
-                                        {action.label}
-                                    </Button>
-                                ))}
-                            </div>
-                            )}
-                        </div>
-                        {deliveryStatus?.message && (
-                            <details className="contact-chip__delivery-logs">
-                                <summary>{t('Show logs')}</summary>
-                                <pre>{deliveryStatus.message}</pre>
-                            </details>
-                        )}
-                    </div>
+                {!isEditing && (
+                    <AddressBookActions addressBook={addressBook} onEdit={() => setIsEditing(true)} />
                 )}
             </div>
-        </Popover>
+            {isEditing && addressBook.entry !== undefined && (
+                <AddressBookContactForm
+                    contact={contact}
+                    entry={addressBook.entry}
+                    onClose={() => setIsEditing(false)}
+                />
+            )}
+            {senderUserName && (
+                <div className="contact-popover__sender-user">
+                    <Icon name="person" type={IconType.FILLED} size={IconSize.SMALL} className="contact-popover__sender-user-icon" />
+                    <span>{t('Sent by {{name}}', { name: senderUserName })}</span>
+                </div>
+            )}
+            {showDeliverySection && statusConfig && (
+                <div className="contact-popover__delivery">
+                    <div className="contact-popover__delivery-row">
+                        <div className="contact-popover__delivery-info">
+                            <Icon
+                                name={statusConfig.icon}
+                                type={IconType.OUTLINED}
+                                size={IconSize.SMALL}
+                                className={clsx("contact-popover__delivery-icon", `contact-popover__delivery-icon--${statusConfig.variant}`)}
+                            />
+                            <span className="contact-popover__delivery-label">{statusConfig.label}</span>
+                        </div>
+                        {deliveryActions && deliveryActions.length > 0 && (
+                        <div className="contact-popover__delivery-actions">
+                            {deliveryActions.map((action, index) => (
+                                <Button
+                                    key={index}
+                                    size="nano"
+                                    color="neutral"
+                                    variant="secondary"
+                                    onClick={action.onClick}
+                                >
+                                    {action.label}
+                                </Button>
+                            ))}
+                        </div>
+                        )}
+                    </div>
+                    {deliveryStatus?.message && (
+                        <details className="contact-chip__delivery-logs">
+                            <summary>{t('Show logs')}</summary>
+                            <pre>{deliveryStatus.message}</pre>
+                        </details>
+                    )}
+                </div>
+            )}
+        </div>
     );
 };
 
-type AddToContactsButtonProps = {
-    contact: Pick<Correspondent, "name" | "email">;
-    isInContacts: boolean;
-    onAdded: () => void;
+type AddressBookActionsProps = {
+    addressBook: AddressBookContact;
+    onEdit: () => void;
 };
 
 /**
- * Adds an address to the personal contacts of whoever clicks, from any
- * mailbox. Only mounted with the open popover, not with every chip of a
- * thread.
+ * What the user can do with the address in their address book, once it is
+ * known whether it holds it: add it, rename it, and open its full card in
+ * Contacts.
  */
-const AddToContactsButton = ({ contact, isInContacts, onAdded }: AddToContactsButtonProps) => {
+const AddressBookActions = ({ addressBook, onEdit }: AddressBookActionsProps) => {
     const { t } = useTranslation();
     const config = useConfig();
-    const addContactMutation = useAddressBookAddContact({
-        mutation: {
-            onSuccess: (response) => {
-                onAdded();
-                addToast(
-                    <ToasterItem type="info">
-                        <span>
-                            {response.status === 201
-                                ? t("{{email}} added to your contacts.", { email: contact.email })
-                                : t("{{email}} is already in your contacts.", { email: contact.email })}
-                        </span>
-                    </ToasterItem>
-                );
-            },
-            onError: () => {
-                addToast(
-                    <ToasterItem type="error">
-                        <span>{t("{{email}} could not be added to your contacts.", { email: contact.email })}</span>
-                    </ToasterItem>
-                );
-            },
-        },
-    });
 
-    if (!config.CONTACTS_ENABLED) return null;
+    if (addressBook.isLoading) {
+        // Room kept for the action, so that nothing moves once it is known.
+        return <span className="contact-popover__identity-actions contact-popover__identity-actions--pending" aria-hidden="true" />;
+    }
+    const { entry } = addressBook;
+    if (entry === undefined) return null;
+    const contactUrl = entry && config.CONTACTS_FRONTEND_URL
+        ? `${config.CONTACTS_FRONTEND_URL.replace(/\/+$/, "")}/contacts/${encodeURIComponent(entry.id)}`
+        : undefined;
 
     return (
-        <div className="contact-popover__actions">
-            <Button
-                size="small"
-                color="neutral"
-                variant="secondary"
-                icon={<Icon name={isInContacts ? "check" : "person_add"} type={IconType.OUTLINED} size={IconSize.SMALL} />}
-                disabled={isInContacts || addContactMutation.isPending}
-                onClick={() => addContactMutation.mutate({
-                    data: {
-                        email: contact.email,
-                        // A name made of the address would only hide it in Contacts.
-                        name: MailHelper.isNameMadeUp(contact.name, contact.email) ? "" : (contact.name ?? ""),
-                    },
-                })}
-            >
-                {isInContacts ? t("In your contacts") : t("Add to contacts")}
-            </Button>
+        <div className="contact-popover__identity-actions">
+            {entry === null && (
+                <Button
+                    size="small"
+                    color="neutral"
+                    variant="tertiary"
+                    aria-label={t("Add to contacts")}
+                    title={t("Add to contacts")}
+                    icon={<Icon name="person_add" type={IconType.OUTLINED} size={IconSize.SMALL} />}
+                    onClick={onEdit}
+                />
+            )}
+            {entry?.is_editable && (
+                <Button
+                    size="small"
+                    color="neutral"
+                    variant="tertiary"
+                    aria-label={t("Edit the contact")}
+                    title={t("Edit the contact")}
+                    icon={<Icon name="edit" type={IconType.OUTLINED} size={IconSize.SMALL} />}
+                    onClick={onEdit}
+                />
+            )}
+            {entry && !entry.is_editable && (
+                // Kept by the organization or synced: edited in Contacts, if at all.
+                <span className="contact-popover__in-contacts" title={t("In your contacts")} aria-label={t("In your contacts")} role="img">
+                    <Icon name="how_to_reg" type={IconType.OUTLINED} size={IconSize.SMALL} />
+                </span>
+            )}
+            {contactUrl && (
+                // The system browser, from the mobile app too.
+                <a
+                    className="contact-popover__open-contact"
+                    href={contactUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t("Open in Contacts")}
+                    title={t("Open in Contacts")}
+                >
+                    <Icon name="open_in_new" type={IconType.OUTLINED} size={IconSize.SMALL} />
+                </a>
+            )}
         </div>
     );
 };

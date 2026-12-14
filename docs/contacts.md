@@ -67,17 +67,24 @@ every recipient sees, the composer suggests moving them to Bcc, whatever
 brought them there: a group, a pasted list, addresses typed one by one.
 Nothing moves without the user.
 
-## Adding an address to the contacts
+## The address book from a thread
 
-The popover of an address in a thread offers "Add to contacts" when Contacts
-is configured, except on the user's own address. The address goes to the
-personal contacts of whoever clicks, whatever mailbox the thread belongs to,
-with the name the mailbox knows it by, unless that name is only made of the
-address. Contacts tells when the address already was in the user's contacts,
-and the user is told so.
+The popover of an address in a thread looks the address up in the address
+book of the user when it opens, when Contacts is configured, except on the
+user's own address. Its top right corner then offers:
 
-The popover does not ask Contacts beforehand whether the address is already
-there: it learns it by adding it.
+- **Add to contacts**, for an address the address book does not hold: the
+  address goes to the personal contacts of whoever adds it, whatever mailbox
+  the thread belongs to, under the name they choose. The name is prefilled
+  with the one the mailbox knows the address by, unless that name is only
+  made of the address.
+- **Edit the contact**, for a contact of the user's own: its name is changed
+  in Contacts. A contact of the organization, or one synced from a
+  directory, is only shown as in the user's contacts: Contacts decides who
+  edits it.
+- **Open in Contacts**, for any contact, when `CONTACTS_FRONTEND_URL` is set:
+  its full card, in a new tab of the browser, the system one from the mobile
+  app.
 
 ## Authentication
 

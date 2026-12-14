@@ -172,10 +172,52 @@
     }
 }
 
-.contact-popover__actions {
+// What the user can do with the address in their address book, top right.
+.contact-popover__identity-actions {
     display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: var(--c--globals--spacings--3xs);
+    margin-left: auto;
+
+    // Room for one action until it is known which one.
+    &--pending {
+        width: 32px;
+        height: 32px;
+    }
+}
+
+.contact-popover__in-contacts,
+.contact-popover__open-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    color: var(--c--contextuals--content--semantic--neutral--secondary);
+}
+
+.contact-popover__open-contact {
+    border-radius: 4px;
+
+    &:hover {
+        background-color: var(--c--contextuals--background--semantic--neutral--tertiary);
+        color: var(--c--contextuals--content--semantic--neutral--primary);
+    }
+}
+
+.contact-popover__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--c--globals--spacings--xs);
     border-top: 1px solid var(--c--contextuals--border--surface--primary);
     padding-top: var(--c--globals--spacings--xs);
+}
+
+.contact-popover__form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--c--globals--spacings--xs);
 }
 
 // Sender user section (shown for shared mailbox messages)
