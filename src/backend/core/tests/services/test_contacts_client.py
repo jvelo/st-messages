@@ -83,13 +83,49 @@ class TestEntries:
     """JSContact cards become address book entries."""
 
     def test_person(self):
-        """A person comes with their preferred address."""
+        """A person comes with every address, the preferred one first."""
         assert AddressBookEntry.from_card(JEAN) == AddressBookEntry(
             id="11111111-1111-1111-1111-111111111111",
             kind="individual",
             name="Jean Dupont",
             email="jean.dupont@brigny.example",
+            emails=("jean.dupont@brigny.example", "jean@perso.example"),
         )
+
+    def test_addresses_order(self):
+        """The preferred addresses first, the others in the order of the card."""
+        card = {
+            **JEAN,
+            "emails": {
+                "e1": {"address": "c@brigny.example"},
+                "e2": {"address": "b@brigny.example", "pref": 2},
+                "e3": {"address": "d@brigny.example"},
+                "e4": {"address": "a@brigny.example", "pref": 1},
+            },
+        }
+
+        assert AddressBookEntry.from_card(card).emails == (
+            "a@brigny.example",
+            "b@brigny.example",
+            "c@brigny.example",
+            "d@brigny.example",
+        )
+
+    def test_address_listed_once(self):
+        """An address the card holds twice, in another case, is listed once."""
+        card = {
+            **JEAN,
+            "emails": {
+                "e1": {"address": "Jean@Perso.example", "pref": 1},
+                "e2": {"address": "jean@perso.example"},
+                "e3": {"invalid": "entry"},
+            },
+        }
+
+        entry = AddressBookEntry.from_card(card)
+
+        assert entry.email == "Jean@Perso.example"
+        assert entry.emails == ("Jean@Perso.example",)
 
     def test_group(self):
         """A group comes with the number of its members."""
@@ -97,12 +133,19 @@ class TestEntries:
 
         assert entry.kind == "group"
         assert entry.email is None
+        assert entry.emails == ()
         assert entry.members_count == 8
         assert entry.is_organization
 
     def test_first_address_without_preference(self):
         """Without a preferred address, the first one."""
-        card = {**JEAN, "emails": {"e1": {"address": "jean@perso.example"}}}
+        card = {
+            **JEAN,
+            "emails": {
+                "e1": {"address": "jean@perso.example"},
+                "e2": {"address": "jean.dupont@brigny.example"},
+            },
+        }
 
         assert AddressBookEntry.from_card(card).email == "jean@perso.example"
 

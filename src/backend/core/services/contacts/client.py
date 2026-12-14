@@ -70,24 +70,22 @@ def _is_collected(card):
 
 
 def _card_emails(card):
-    """Every address of *card*."""
-    return [
-        entry["address"]
-        for entry in (card.get("emails") or {}).values()
-        if isinstance(entry, dict) and entry.get("address")
-    ]
+    """Every address of *card*, once, the preferred ones (lowest ``pref``) first.
 
-
-def _preferred_email(card):
-    """The address a card prefers (lowest ``pref``), else its first one."""
-    emails = [
-        entry
-        for entry in (card.get("emails") or {}).values()
-        if isinstance(entry, dict) and entry.get("address")
-    ]
-    if not emails:
-        return None
-    return min(emails, key=lambda entry: entry.get("pref") or float("inf"))["address"]
+    The others keep the order of the card.
+    """
+    entries = sorted(
+        (
+            entry
+            for entry in (card.get("emails") or {}).values()
+            if isinstance(entry, dict) and entry.get("address")
+        ),
+        key=lambda entry: entry.get("pref") or float("inf"),
+    )
+    emails = {}
+    for entry in entries:
+        emails.setdefault(normalize_address(entry["address"]), entry["address"])
+    return list(emails.values())
 
 
 @dataclass(frozen=True)
@@ -97,9 +95,12 @@ class AddressBookEntry:
     id: str
     kind: str
     name: str
+    # The preferred address, the one a group is written to through.
     email: str | None
     members_count: int | None = None
     is_organization: bool = False
+    # Every address, the preferred one first.
+    emails: tuple[str, ...] = ()
 
     @classmethod
     def from_card(cls, card):
@@ -110,13 +111,15 @@ class AddressBookEntry:
         uid = card["uid"]
         if uid.lower().startswith(UID_PREFIX):
             uid = uid[len(UID_PREFIX) :]
+        emails = _card_emails(card)
         return cls(
             id=uid,
             kind=kind,
             name=(card.get("name") or {}).get("full") or "",
-            email=_preferred_email(card),
+            email=emails[0] if emails else None,
             members_count=_vendor_property(card, "membersCount"),
             is_organization=bool(_vendor_property(card, "isOrg")),
+            emails=tuple(emails),
         )
 
 

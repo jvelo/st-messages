@@ -8343,6 +8343,14 @@
                         "nullable": true,
                         "description": "The preferred address, if any"
                     },
+                    "emails": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true,
+                        "description": "Every address, the preferred one first"
+                    },
                     "members_count": {
                         "type": "integer",
                         "readOnly": true,
@@ -8357,6 +8365,7 @@
                 },
                 "required": [
                     "email",
+                    "emails",
                     "id",
                     "is_organization",
                     "kind",

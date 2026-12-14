@@ -3723,6 +3723,11 @@ class AddressBookEntrySerializer(serializers.Serializer):
         allow_null=True,
         help_text="The preferred address, if any",
     )
+    emails = serializers.ListField(
+        child=serializers.CharField(),
+        read_only=True,
+        help_text="Every address, the preferred one first",
+    )
     members_count = serializers.IntegerField(
         read_only=True,
         allow_null=True,
