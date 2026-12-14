@@ -3,7 +3,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { FormProvider, useForm } from "react-hook-form";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ContextMenuProvider, CunninghamProvider } from "@gouvfr-lasuite/ui-components";
+import { ContextMenuProvider, CunninghamProvider, getUserColor } from "@gouvfr-lasuite/ui-components";
 import { getContactsListQueryKey, type AddressBookEntry, type CorrespondentSuggestion } from "@/features/api/gen";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
 import MailHelper from "@/features/utils/mail-helper";
@@ -592,6 +592,17 @@ describe("RhfContactComboBox", () => {
 
             beforeEach(() => {
                 answerAddressBook = async () => json(200, [SERVICES]);
+            });
+
+            it("shows its avatar in a color drawn from its name, as a person's", async () => {
+                const { input } = await renderField([]);
+
+                await typeInto(input, "serv");
+                await pause();
+
+                const avatar = document.querySelector(".c__combobox__group-avatar");
+                expect(avatar?.classList).toContain(getUserColor("Services techniques"));
+                expect(avatar?.classList).toContain("c__avatar");
             });
 
             it("adds its members, not the group, leaving out those already recipients", async () => {

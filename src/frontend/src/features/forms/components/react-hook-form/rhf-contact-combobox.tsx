@@ -1,7 +1,7 @@
 import { CorrespondentSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
 import { ComboBox, ComboBoxProps } from "../combobox";
 import { useMemo } from "react";
-import { IconSize, IconType, ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
+import { getUserColor, IconSize, IconType, ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
 import { Hide, Show } from "@gouvfr-lasuite/ui-components/icons";
 import { Controller, useFormContext } from "react-hook-form";
 import MailHelper from "@/features/utils/mail-helper";
@@ -187,7 +187,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
                     value: `${GROUP_OPTION_PREFIX}${entry.id}`,
                     render: () => (
                         <div className="c__user-row">
-                            <span className="c__combobox__group-avatar" aria-hidden="true">
+                            <span className={clsx("c__avatar small c__combobox__group-avatar", getUserColor(entry.name))} aria-hidden="true">
                                 <Icon name="group" type={IconType.FILLED} size={IconSize.SMALL} />
                             </span>
                             <div className="c__user-row__info">

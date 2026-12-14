@@ -240,17 +240,11 @@
   }
 }
 
-// Sized as the avatar of a person row (UserRow), to align the names.
-.c__combobox__group-avatar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: var(--c--contextuals--background--semantic--brand--tertiary);
-  color: var(--c--contextuals--content--semantic--brand--tertiary);
+// The avatar of a person row (UserRow), its color drawn from the name, an
+// icon in place of the initials. The avatar would otherwise reserve the
+// width of a medium one.
+.c__avatar.c__combobox__group-avatar {
+  flex-basis: auto;
 }
 
 .c__combobox__value {
