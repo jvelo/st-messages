@@ -1,12 +1,7 @@
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, IconSize, IconType } from "@gouvfr-lasuite/ui-components";
-import {
-    AddressBookEntry,
-    Correspondent,
-    useAddressBookAddContact,
-    useAddressBookUpdateContact,
-} from "@/features/api/gen";
+import { Correspondent, useAddressBookAddContact } from "@/features/api/gen";
 import MailHelper from "@/features/utils/mail-helper";
 import { Icon } from "@/features/ui/components/icon";
 import { addToast, ToasterItem } from "@/features/ui/components/toaster";
@@ -14,8 +9,6 @@ import { useRememberAddressBookContact } from "./use-address-book-contact";
 
 type AddressBookContactFormProps = {
     contact: Pick<Correspondent, "name" | "email">;
-    /** The contact holding the address, to rename; null to add the address. */
-    entry: AddressBookEntry | null;
     /** The avatar and the address of the identity row, kept as they are. */
     avatar: ReactNode;
     email: ReactNode;
@@ -25,17 +18,16 @@ type AddressBookContactFormProps = {
 /**
  * The identity row of the popover, its name made editable: adds the address
  * to the personal contacts of whoever uses it, from any mailbox, under the
- * name they choose; or renames the contact holding it. Contacts keeps the
- * address book: the other details of the contact are edited there.
+ * name they choose. Contacts keeps the address book: the contact is edited
+ * there.
  */
-export const AddressBookContactForm = ({ contact, entry, avatar, email, onClose }: AddressBookContactFormProps) => {
+export const AddressBookContactForm = ({ contact, avatar, email, onClose }: AddressBookContactFormProps) => {
     const { t } = useTranslation();
     const remember = useRememberAddressBookContact();
-    const [name, setName] = useState(() => {
-        if (entry) return entry.name;
-        // A name made of the address would only hide it in Contacts.
-        return MailHelper.isNameMadeUp(contact.name, contact.email) ? "" : (contact.name ?? "");
-    });
+    // A name made of the address would only hide it in Contacts.
+    const [name, setName] = useState(
+        () => MailHelper.isNameMadeUp(contact.name, contact.email) ? "" : (contact.name ?? "")
+    );
     const notify = (type: "info" | "error", message: string) => addToast(
         <ToasterItem type={type}>
             <span>{message}</span>
@@ -55,30 +47,13 @@ export const AddressBookContactForm = ({ contact, entry, avatar, email, onClose 
             onError: () => notify("error", t("{{email}} could not be added to your contacts.", { email: contact.email })),
         },
     });
-    const updateContactMutation = useAddressBookUpdateContact({
-        mutation: {
-            onSuccess: (response) => {
-                if (response.status !== 200) return;
-                remember(contact.email, response.data);
-                notify("info", t("The contact {{email}} is updated.", { email: contact.email }));
-                onClose();
-            },
-            onError: () => notify("error", t("The contact {{email}} could not be updated.", { email: contact.email })),
-        },
-    });
-    const isPending = addContactMutation.isPending || updateContactMutation.isPending;
-    // Without a name, a new contact shows its address; a contact keeps one.
-    const canSubmit = !isPending && (entry === null || name.trim().length > 0);
-    const submitLabel = entry ? t("Save") : t("Add to contacts");
+    // Without a name, the contact shows its address.
+    const canSubmit = !addContactMutation.isPending;
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!canSubmit) return;
-        if (entry) {
-            updateContactMutation.mutate({ contactId: entry.id, data: { name: name.trim() } });
-        } else {
-            addContactMutation.mutate({ data: { email: contact.email, name: name.trim() } });
-        }
+        addContactMutation.mutate({ data: { email: contact.email, name: name.trim() } });
     };
 
     // Escape gives up the edit, the popover staying open.
@@ -120,8 +95,8 @@ export const AddressBookContactForm = ({ contact, entry, avatar, email, onClose 
                 <Button
                     type="submit"
                     size="small"
-                    aria-label={submitLabel}
-                    title={submitLabel}
+                    aria-label={t("Add to contacts")}
+                    title={t("Add to contacts")}
                     icon={<Icon name="check" type={IconType.OUTLINED} size={IconSize.SMALL} />}
                     disabled={!canSubmit}
                 />

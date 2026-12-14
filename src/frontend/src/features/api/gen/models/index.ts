@@ -182,7 +182,6 @@ export * from "./paginated_mailbox_access_read_list";
 export * from "./paginated_mailbox_admin_list";
 export * from "./paginated_thread_list";
 export * from "./partial_drive_item";
-export * from "./patched_address_book_contact_update_request";
 export * from "./patched_channel_request";
 export * from "./patched_correspondent_suggestion_update_request";
 export * from "./patched_import_update_request";

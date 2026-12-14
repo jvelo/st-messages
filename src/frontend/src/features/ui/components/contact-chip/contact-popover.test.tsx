@@ -30,7 +30,6 @@ const JEAN_CONTACT: AddressBookEntry = {
     email: JEAN.email,
     members_count: null,
     is_organization: false,
-    is_editable: true,
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), {
@@ -40,10 +39,8 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 /** The contact the address book holds for the address, if any. */
 let answerLookup = async (): Promise<Response> => json(200, { contact: null });
 let answerAdd = async (): Promise<Response> => json(201, JEAN_CONTACT);
-let answerUpdate = async (): Promise<Response> => json(200, JEAN_CONTACT);
 const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
     if (init?.method === "POST") return answerAdd();
-    if (init?.method === "PATCH") return answerUpdate();
     return answerLookup();
 });
 const requests = (method: string) => fetchMock.mock.calls
@@ -92,6 +89,7 @@ const submitButton = () => document.querySelector<HTMLButtonElement>(
     'form.contact-popover__identity .contact-popover__identity-actions button[type="submit"]'
 );
 const isOpen = () => document.querySelector(".contact-popover") !== null;
+const inContacts = () => document.querySelector('.contact-popover__in-contacts[aria-label="In your contacts"]');
 
 const click = async (button: HTMLElement) => {
     await act(async () => {
@@ -127,7 +125,6 @@ describe("ContactPopover, the address book of the user", () => {
         contactsFrontendUrl = undefined;
         answerLookup = async () => json(200, { contact: null });
         answerAdd = async () => json(201, JEAN_CONTACT);
-        answerUpdate = async () => json(200, JEAN_CONTACT);
     });
 
     afterEach(() => {
@@ -151,7 +148,7 @@ describe("ContactPopover, the address book of the user", () => {
         await renderChip(JEAN);
 
         expect(new URL(requests("GET")[0].url, window.location.origin).searchParams.get("email")).toBe(JEAN.email);
-        expect(actionButton("Edit the contact")).toBeNull();
+        expect(inContacts()).toBeNull();
         await click(actionButton("Add to contacts")!);
         // The name turns into the field, the address staying below.
         expect(shownName()).toBeNull();
@@ -166,31 +163,30 @@ describe("ContactPopover, the address book of the user", () => {
             { email: JEAN.email, name: "Jean Dupont (DSI)" },
         ]);
         expect(await textOf(addToast.mock.calls[0][0])).toBe("{{email}} added to your contacts.");
-        // Now in the address book: renamed, not added again.
+        // Now in the address book: not added again.
         expect(nameInput()).toBeNull();
         expect(shownName()).toBe(JEAN.name);
         expect(actionButton("Add to contacts")).toBeNull();
-        expect(actionButton("Edit the contact")).not.toBeNull();
+        expect(inContacts()).not.toBeNull();
     });
 
-    it("gives up the edit, with its button or Escape, the popover staying open", async () => {
-        answerLookup = async () => json(200, { contact: JEAN_CONTACT });
+    it("gives up adding, with its button or Escape, the popover staying open", async () => {
         await renderChip(JEAN);
 
-        await click(actionButton("Edit the contact")!);
+        await click(actionButton("Add to contacts")!);
         await typeInto(nameInput()!, "Someone else");
         await click(actionButton("Cancel")!);
         expect(nameInput()).toBeNull();
         expect(shownName()).toBe(JEAN.name);
 
-        await click(actionButton("Edit the contact")!);
+        await click(actionButton("Add to contacts")!);
         expect(nameInput()!.value).toBe(JEAN.name);
         await act(async () => {
             nameInput()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         });
         expect(nameInput()).toBeNull();
         expect(isOpen()).toBe(true);
-        expect(requests("PATCH")).toEqual([]);
+        expect(requests("POST")).toEqual([]);
     });
 
     it("prefills no name made of the address", async () => {
@@ -222,27 +218,6 @@ describe("ContactPopover, the address book of the user", () => {
         expect(nameInput()).not.toBeNull();
     });
 
-    it("renames a contact it holds, as soon as the popover opens", async () => {
-        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, name: "Jean D." } });
-        answerUpdate = async () => json(200, { ...JEAN_CONTACT, name: "Jean Dupont (DSI)" });
-        await renderChip(JEAN);
-
-        expect(actionButton("Add to contacts")).toBeNull();
-        await click(actionButton("Edit the contact")!);
-        expect(nameInput()!.value).toBe("Jean D.");
-        expect(submitButton()!.getAttribute("aria-label")).toBe("Save");
-        await typeInto(nameInput()!, "Jean Dupont (DSI)");
-        await click(submitButton()!);
-
-        expect(requests("PATCH").map(({ url, body }) => ({ path: new URL(url, window.location.origin).pathname, body }))).toEqual([{
-            path: `/api/v1.0/address-book/contacts/${JEAN_CONTACT.id}/`,
-            body: { name: "Jean Dupont (DSI)" },
-        }]);
-        expect(await textOf(addToast.mock.calls[0][0])).toBe("The contact {{email}} is updated.");
-        expect(nameInput()).toBeNull();
-        expect(shownName()).toBe("Jean Dupont (DSI)");
-    });
-
     it("shows the name of the contact it holds rather than the mailbox's", async () => {
         answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, name: "Jean (DSI)" } });
         await renderChip(JEAN);
@@ -264,23 +239,12 @@ describe("ContactPopover, the address book of the user", () => {
         expect(shownName()).toBe(JEAN.name);
     });
 
-    it("keeps a contact from losing its name", async () => {
-        answerLookup = async () => json(200, { contact: JEAN_CONTACT });
-        await renderChip(JEAN);
-
-        await click(actionButton("Edit the contact")!);
-        await typeInto(nameInput()!, "  ");
-
-        expect(submitButton()!.disabled).toBe(true);
-    });
-
-    it("tells a contact it holds but the user may not edit", async () => {
-        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, is_organization: true, is_editable: false } });
+    it.each([false, true])("tells a contact it holds as soon as the popover opens (of the organization: %s)", async (isOrganization) => {
+        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, is_organization: isOrganization } });
         await renderChip(JEAN);
 
         expect(actionButton("Add to contacts")).toBeNull();
-        expect(actionButton("Edit the contact")).toBeNull();
-        expect(document.querySelector('.contact-popover__in-contacts[aria-label="In your contacts"]')).not.toBeNull();
+        expect(inContacts()).not.toBeNull();
     });
 
     it("opens the full card of the contact in Contacts, in another tab", async () => {

@@ -83,7 +83,6 @@ const person = (email: string, name: string): AddressBookEntry => ({
     email,
     members_count: null,
     is_organization: false,
-    is_editable: true,
 });
 /** What the address book of the user holds, whatever is searched. */
 let answerAddressBook = async (): Promise<Response> => json(200, []);
@@ -583,7 +582,6 @@ describe("RhfContactComboBox", () => {
                 email: null,
                 members_count: 4,
                 is_organization: true,
-                is_editable: false,
             };
             const MARIE: AddressBookEntry = { ...person("", "Marie Curie"), email: null };
             const fieldRecipients = () => Array.from(

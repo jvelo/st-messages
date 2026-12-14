@@ -59,7 +59,7 @@ type ContactCardProps = Omit<ContactPopoverProps, keyof PopoverProps>;
 const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions, isUser = false }: ContactCardProps) => {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
-    const [isEditing, setIsEditing] = useState(false);
+    const [isAdding, setIsAdding] = useState(false);
     // The user's own address is not added to their own contacts.
     const addressBook = useAddressBookContact(contact.email, !isUser);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -99,14 +99,13 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
 
     return (
         <div className="contact-popover">
-            {isEditing && addressBook.entry !== undefined ? (
-                // The name, edited in place.
+            {isAdding && addressBook.entry === null ? (
+                // The name to add the address under, edited in place.
                 <AddressBookContactForm
                     contact={contact}
-                    entry={addressBook.entry}
                     avatar={avatar}
                     email={email}
-                    onClose={() => setIsEditing(false)}
+                    onClose={() => setIsAdding(false)}
                 />
             ) : (
                 <div className="contact-popover__identity">
@@ -117,7 +116,7 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
                         </p>
                         {email}
                     </div>
-                    <AddressBookActions addressBook={addressBook} onEdit={() => setIsEditing(true)} />
+                    <AddressBookActions addressBook={addressBook} onAdd={() => setIsAdding(true)} />
                 </div>
             )}
             {senderUserName && (
@@ -168,15 +167,15 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
 
 type AddressBookActionsProps = {
     addressBook: AddressBookContact;
-    onEdit: () => void;
+    onAdd: () => void;
 };
 
 /**
  * What the user can do with the address in their address book, once it is
- * known whether it holds it: add it, rename it, and open its full card in
- * Contacts.
+ * known whether it holds it: add it, or open its full card in Contacts,
+ * where it is edited.
  */
-const AddressBookActions = ({ addressBook, onEdit }: AddressBookActionsProps) => {
+const AddressBookActions = ({ addressBook, onAdd }: AddressBookActionsProps) => {
     const { t } = useTranslation();
     const config = useConfig();
 
@@ -200,22 +199,10 @@ const AddressBookActions = ({ addressBook, onEdit }: AddressBookActionsProps) =>
                     aria-label={t("Add to contacts")}
                     title={t("Add to contacts")}
                     icon={<Icon name="person_add" type={IconType.OUTLINED} size={IconSize.SMALL} />}
-                    onClick={onEdit}
+                    onClick={onAdd}
                 />
             )}
-            {entry?.is_editable && (
-                <Button
-                    size="small"
-                    color="neutral"
-                    variant="tertiary"
-                    aria-label={t("Edit the contact")}
-                    title={t("Edit the contact")}
-                    icon={<Icon name="edit" type={IconType.OUTLINED} size={IconSize.SMALL} />}
-                    onClick={onEdit}
-                />
-            )}
-            {entry && !entry.is_editable && (
-                // Kept by the organization or synced: edited in Contacts, if at all.
+            {entry && (
                 <span className="contact-popover__in-contacts" title={t("In your contacts")} aria-label={t("In your contacts")} role="img">
                     <Icon name="how_to_reg" type={IconType.OUTLINED} size={IconSize.SMALL} />
                 </span>

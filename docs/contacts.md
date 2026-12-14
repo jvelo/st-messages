@@ -29,7 +29,6 @@ holds a Contacts credential.
 | `GET /api/v1.0/address-book/groups/{id}/members/` | `GET /external_api/v1.0/groups/{id}/members/` | The members of a group picked as recipient. |
 | `GET /api/v1.0/address-book/contacts/?email=` | `GET /external_api/v1.0/search/` | The contact holding an address, if any: Contacts looks up no address, so its search finds it and Messages keeps the card holding it exactly. An address Contacts only collected is not a contact. |
 | `POST /api/v1.0/address-book/contacts/` | `POST /external_api/v1.0/contacts/` | "Add to contacts" on an address. |
-| `PATCH /api/v1.0/address-book/contacts/{id}/` | `PATCH /external_api/v1.0/contacts/{id}/` | Renaming a contact of the user, once Contacts offers it. |
 
 Messages never writes to a group, and sends nothing about the mailboxes.
 
@@ -82,13 +81,10 @@ than the one the mailbox knows it by, and its top right corner offers:
   the thread belongs to, under the name they choose. The name is prefilled
   with the one the mailbox knows the address by, unless that name is only
   made of the address.
-- **Edit the contact**, for a contact of the user's own: its name is changed
-  in Contacts. A contact of the organization, or one synced from a
-  directory, is only shown as in the user's contacts: Contacts decides who
-  edits it.
-- **Open in Contacts**, for any contact, when `CONTACTS_FRONTEND_URL` is set:
-  its full card, in a new tab of the browser, the system one from the mobile
-  app.
+- **In your contacts**, for an address the address book holds, and
+  **Open in Contacts** when `CONTACTS_FRONTEND_URL` is set: its full card, in
+  a new tab of the browser, the system one from the mobile app. A contact is
+  edited there, Messages editing none.
 
 ## Authentication
 

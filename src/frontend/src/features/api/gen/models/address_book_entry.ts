@@ -30,6 +30,4 @@ export type AddressBookEntry = {
   readonly members_count: number | null;
   /** Kept by the organization rather than by the user */
   readonly is_organization: boolean;
-  /** The user may rename this person from Messages */
-  readonly is_editable: boolean;
 };
