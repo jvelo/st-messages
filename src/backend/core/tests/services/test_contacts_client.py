@@ -1,6 +1,7 @@
 """Client of the external API of Contacts."""
 # pylint: disable=redefined-outer-name
 
+import json
 import logging
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -18,6 +19,7 @@ from core.services.contacts import (
     ContactsRequestError,
     ContactsUnavailableError,
     is_contacts_enabled,
+    is_reporting_enabled,
 )
 from core.services.contacts.client import (
     FAILURES_THRESHOLD,
@@ -351,6 +353,65 @@ def test_find_contact_past_a_collected_address(client):
     )
 
     assert client.find_contact("jean@perso.example").id == JEAN["uid"][9:]
+
+
+@responses.activate
+def test_report_sent(client):
+    """The people written to go to Contacts, on behalf of the user."""
+    responses.post(f"{API}/interactions/", status=204)
+
+    client.report_sent([("jean@perso.example", "Jean Dupont"), ("ana@x.example", "")])
+
+    request = responses.calls[0].request
+    assert json.loads(request.body) == {
+        "kind": "email_sent",
+        "items": [
+            {"email": "jean@perso.example", "name": "Jean Dupont"},
+            {"email": "ana@x.example", "name": ""},
+        ],
+    }
+    assert "on_behalf_of=agent%40brigny.example" in request.url
+    assert request.headers["X-Channel-Id"] == "channel-id"
+    assert request.headers["X-API-Key"] == "secret"
+
+
+@responses.activate
+def test_report_sent_refused(client):
+    """A report Contacts finds wrong is not mistaken for Contacts being down."""
+    responses.post(
+        f"{API}/interactions/",
+        json={"type": "validation_error", "errors": []},
+        status=400,
+    )
+
+    with pytest.raises(ContactsRequestError):
+        client.report_sent([("jean@perso.example", "")])
+
+    assert cache.get(UNAVAILABLE_CACHE_KEY) is None
+
+
+@pytest.mark.parametrize(
+    ("overrides", "enabled"),
+    [
+        ({}, True),
+        # Reports need the channel, whatever the other calls use.
+        ({"CONTACTS_AUTH_MODE": "token"}, True),
+        ({"CONTACTS_BASE_URL": None}, False),
+        ({"CONTACTS_CHANNEL_ID": None}, False),
+        ({"CONTACTS_CHANNEL_API_KEY": None}, False),
+    ],
+)
+def test_is_reporting_enabled(overrides, enabled):
+    """Reports are sent only through a channel."""
+    settings = {
+        "CONTACTS_BASE_URL": "http://contacts.test",
+        "CONTACTS_AUTH_MODE": "channel",
+        "CONTACTS_CHANNEL_ID": "channel-id",
+        "CONTACTS_CHANNEL_API_KEY": "secret",
+        **overrides,
+    }
+    with override_settings(**settings):
+        assert is_reporting_enabled() is enabled
 
 
 @pytest.mark.parametrize(

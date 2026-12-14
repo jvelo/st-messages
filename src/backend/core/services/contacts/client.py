@@ -35,6 +35,11 @@ UNAVAILABLE_CACHE_KEY = "contacts:unavailable"
 # Cards searched for the one holding an address: the address itself ranks
 # them first, but other cards can hold it in a longer one.
 LOOKUP_LIMIT = 10
+# The people Contacts takes in one report from a channel.
+MAX_REPORTED_PEOPLE = 500
+# A report is sent from a worker: nobody waits for it, and Contacts records
+# it under a lock of the user.
+REPORT_TIMEOUT = 10
 
 
 class ContactsUnavailableError(Exception):
@@ -256,6 +261,8 @@ class ContactsClient:
             except ValueError:
                 detail = {}
             raise ContactsRequestError(response.status_code, detail)
+        if response.status_code == 204:
+            return response.status_code, None
         try:
             return response.status_code, response.json()
         except ValueError:
@@ -353,6 +360,23 @@ class ContactsClient:
                     return AddressBookEntry.from_card(card)
         return None
 
+    def report_sent(self, people):
+        """Tell Contacts that the user wrote to *people*, (address, name) pairs.
+
+        Contacts ranks them higher among the suggestions of the user, and
+        keeps the addresses the user has no contact for as their other
+        contacts, under these names.
+        """
+        self._request(
+            "POST",
+            "/interactions/",
+            "report sent message",
+            json={
+                "kind": "email_sent",
+                "items": [{"email": email, "name": name} for email, name in people],
+            },
+        )
+
 
 def is_contacts_enabled():
     """Whether Messages is set up to call Contacts."""
@@ -361,6 +385,33 @@ def is_contacts_enabled():
     if settings.CONTACTS_AUTH_MODE == "channel":
         return bool(settings.CONTACTS_CHANNEL_ID and settings.CONTACTS_CHANNEL_API_KEY)
     return bool(settings.OIDC_STORE_ACCESS_TOKEN)
+
+
+def is_reporting_enabled():
+    """Whether Messages tells Contacts who its users write to.
+
+    Reports are sent from a worker, with no session to take a token from:
+    they need a Contacts channel holding ``interactions:write``, whatever
+    ``CONTACTS_AUTH_MODE`` says for the other calls.
+    """
+    return bool(
+        settings.CONTACTS_BASE_URL
+        and settings.CONTACTS_CHANNEL_ID
+        and settings.CONTACTS_CHANNEL_API_KEY
+    )
+
+
+def get_reporting_client(user):
+    """The client reporting to Contacts what *user* did, through the channel."""
+    if not is_reporting_enabled():
+        raise ContactsUnavailableError("Reports to Contacts are not configured")
+    return ContactsClient(
+        settings.CONTACTS_BASE_URL,
+        ChannelAuth(
+            settings.CONTACTS_CHANNEL_ID, settings.CONTACTS_CHANNEL_API_KEY, user
+        ),
+        REPORT_TIMEOUT,
+    )
 
 
 def get_contacts_client(request):

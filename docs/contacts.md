@@ -29,6 +29,7 @@ holds a Contacts credential.
 | `GET /api/v1.0/address-book/groups/{id}/members/` | `GET /external_api/v1.0/groups/{id}/members/` | The members of a group picked as recipient. |
 | `GET /api/v1.0/address-book/contacts/?email=` | `GET /external_api/v1.0/search/` | The contact holding an address, if any: Contacts looks up no address, so its search finds it and Messages keeps the card holding it exactly. An address Contacts only collected is not a contact. |
 | `POST /api/v1.0/address-book/contacts/` | `POST /external_api/v1.0/contacts/` | "Add to contacts" on an address. |
+| (a worker, once a message is sent) | `POST /external_api/v1.0/interactions/` | Who the user wrote to: see [Other contacts](#other-contacts). |
 
 Messages never writes to a group, and sends nothing about the mailboxes.
 
@@ -86,6 +87,25 @@ than the one the mailbox knows it by, and its top right corner offers:
   a new tab of the browser, the system one from the mobile app. A contact is
   edited there, Messages editing none.
 
+## Other contacts
+
+Once a user sends a message, a worker tells Contacts who they wrote to: the
+addresses in To and Cc, with the name the mailbox knows each by. Never those
+in Bcc, nor the mailbox the message was sent from. Contacts ranks these
+people higher among the user's suggestions, and keeps the addresses the
+user has no contact for as their "other contacts", which the address book
+search then returns too. The report goes to the address book of the user
+who sent, whatever mailbox they sent from. Messages sent without a user
+(`/submit/`, automatic replies) are not reported, and neither are received
+ones.
+
+Reports need a Contacts channel holding `interactions:write`
+(`CONTACTS_CHANNEL_ID`, `CONTACTS_CHANNEL_API_KEY`), whatever
+`CONTACTS_AUTH_MODE` says for the other calls: the worker has no session to
+take a token from. Without one, nothing is reported. While Contacts is
+unavailable, a report is tried again 1, 5 and 25 minutes later, then
+dropped.
+
 ## Authentication
 
 `CONTACTS_AUTH_MODE` selects how Messages calls Contacts. Both modes sit behind
@@ -101,8 +121,8 @@ user sees there either way.
 - **`channel`**: Messages authenticates as itself with a Contacts channel
   (`X-Channel-Id` and `X-API-Key` headers), and names the user with
   `on_behalf_of` (their email). This is the intended production setup, as for
-  the calendar. It needs Contacts to accept a channel on the endpoints
-  above, which it does not yet.
+  the calendar. It needs Contacts to accept a channel on the address book
+  endpoints above, which it does not yet: it only does for reports.
 
 ## When Contacts is unavailable
 
