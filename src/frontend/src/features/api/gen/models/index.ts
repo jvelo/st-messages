@@ -7,8 +7,11 @@
  */
 
 export * from "./address_book_contact_create_request";
+export * from "./address_book_contact_lookup";
+export * from "./address_book_contact_lookup_contact";
 export * from "./address_book_entry";
 export * from "./address_book_entry_kind_enum";
+export * from "./address_book_find_contact_params";
 export * from "./address_book_group_members";
 export * from "./address_book_search_params";
 export * from "./admin_import_run";
@@ -179,6 +182,7 @@ export * from "./paginated_mailbox_access_read_list";
 export * from "./paginated_mailbox_admin_list";
 export * from "./paginated_thread_list";
 export * from "./partial_drive_item";
+export * from "./patched_address_book_contact_update_request";
 export * from "./patched_channel_request";
 export * from "./patched_correspondent_suggestion_update_request";
 export * from "./patched_import_update_request";

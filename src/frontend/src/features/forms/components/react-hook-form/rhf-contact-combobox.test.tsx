@@ -83,9 +83,23 @@ const person = (email: string, name: string): AddressBookEntry => ({
     email,
     members_count: null,
     is_organization: false,
+    is_editable: true,
 });
 /** What the address book of the user holds, whatever is searched. */
 let answerAddressBook = async (): Promise<Response> => json(200, []);
+/** Holds the next searches of the address book until released with what it holds. */
+const holdAddressBook = () => {
+    const pending: ((response: Response) => void)[] = [];
+    answerAddressBook = () => new Promise((resolve) => {
+        pending.push(resolve);
+    });
+    return async (entries: AddressBookEntry[]) => {
+        await act(async () => {
+            pending.splice(0).forEach((resolve) => resolve(json(200, entries)));
+        });
+        await settle();
+    };
+};
 /** How the server answers the members of a group. */
 let answerGroupMembers = async (): Promise<Response> => json(503, {});
 
@@ -135,6 +149,11 @@ const typeInto = async (input: HTMLInputElement, text: string) => {
 const settle = () => act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
 });
+/** Lets `ms` milliseconds go by. */
+const wait = (ms: number) => act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+});
+const loadingRow = () => document.querySelector(".c__combobox__menu__loading");
 /** Waits for the user to have paused long enough, and for the address book. */
 const pause = async () => {
     await act(async () => {
@@ -447,6 +466,60 @@ describe("RhfContactComboBox", () => {
             ]);
         });
 
+        it("is waited for, telling so, before the mailbox's suggestions are listed", async () => {
+            const release = holdAddressBook();
+            const { input } = await renderField([contact(BOB), contact(CAROL)]);
+
+            await typeInto(input, "exa");
+            // Asked once the user paused, not answered yet.
+            await wait(250);
+
+            expect(addressBookSearches()).toEqual(["exa"]);
+            expect(suggestedEmails()).toEqual([]);
+            expect(loadingRow()?.textContent).toBe("Searching your contacts…");
+
+            await release([person(JEAN, "Jean Dupont"), person(BOB, "Bob Léger")]);
+
+            expect(loadingRow()).toBeNull();
+            expect(suggestedEmails()).toEqual([
+                expect.stringContaining(JEAN),
+                expect.stringContaining(BOB),
+                expect.stringContaining(CAROL),
+            ]);
+        });
+
+        it("lists the mailbox's suggestions first when it is late, what it finds after them", async () => {
+            const release = holdAddressBook();
+            const { input } = await renderField([contact(BOB), contact(CAROL)]);
+
+            await typeInto(input, "exa");
+            await wait(700);
+
+            expect(suggestedEmails()).toEqual([
+                expect.stringContaining(BOB),
+                expect.stringContaining(CAROL),
+            ]);
+            expect(loadingRow()).not.toBeNull();
+
+            await release([person(JEAN, "Jean Dupont"), person(BOB, "Bob Léger")]);
+
+            // Nothing pushed down, Bob not listed twice.
+            expect(suggestedEmails()).toEqual([
+                expect.stringContaining(BOB),
+                expect.stringContaining(CAROL),
+                expect.stringContaining(JEAN),
+            ]);
+            expect(loadingRow()).toBeNull();
+
+            // Still first while the user goes on typing.
+            await typeInto(input, "exam");
+            expect(suggestedEmails()).toEqual([
+                expect.stringContaining(BOB),
+                expect.stringContaining(CAROL),
+                expect.stringContaining(JEAN),
+            ]);
+        });
+
         it("is not searched for a single character", async () => {
             const { input } = await renderField([contact(BOB)]);
 
@@ -497,6 +570,7 @@ describe("RhfContactComboBox", () => {
                 email: null,
                 members_count: 4,
                 is_organization: true,
+                is_editable: false,
             };
             const MARIE: AddressBookEntry = { ...person("", "Marie Curie"), email: null };
             const fieldRecipients = () => Array.from(

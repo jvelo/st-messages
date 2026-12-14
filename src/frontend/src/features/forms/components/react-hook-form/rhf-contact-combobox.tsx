@@ -1,19 +1,18 @@
-import { AddressBookEntry, CorrespondentSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useAddressBookSearch, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
+import { CorrespondentSuggestion, contactsListResponse, getContactsListQueryKey, Mailbox, useContactsList, useContactsPartialUpdate } from "@/features/api/gen";
 import { ComboBox, ComboBoxProps } from "../combobox";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { IconSize, IconType, ModalSize, Option, UserRow, useModals } from "@gouvfr-lasuite/ui-components";
 import { Hide, Show } from "@gouvfr-lasuite/ui-components/icons";
 import { Controller, useFormContext } from "react-hook-form";
 import MailHelper from "@/features/utils/mail-helper";
 import { StringHelper } from "@/features/utils/string-helper";
 import clsx from "clsx";
-import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Icon } from "@/features/ui/components/icon";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
-import { useConfig } from "@/features/providers/config";
-import { useDebounceCallback } from "@/hooks/use-debounce-callback";
 import { isAddressBookPerson, useGroupMembersPick } from "./use-group-members-pick";
+import { useAddressBookSuggestions } from "./use-address-book-suggestions";
 
 type RhfContactComboBoxProps = Omit<ComboBoxProps, 'options' | 'onOptionPick'> & {
     name: string;
@@ -34,14 +33,6 @@ type ContactsListQueryKey = ReturnType<typeof getContactsListQueryKey>;
 
 const CONTACTS_STALE_TIME = 5 * 60 * 1000;
 const HIDDEN_SUGGESTIONS_LIMIT = 5;
-// The address book is searched by Contacts, through the server: once the
-// user pauses, and from two characters on, as a single one matches nearly
-// everyone.
-const ADDRESS_BOOK_SEARCH_DELAY = 300;
-const ADDRESS_BOOK_MIN_QUERY_LENGTH = 2;
-// Leaves room for the mailbox's own correspondents among the options.
-const ADDRESS_BOOK_SEARCH_LIMIT = 6;
-const ADDRESS_BOOK_STALE_TIME = 60 * 1000;
 
 // Hiding a suggestion stands for everyone using the mailbox: told once a
 // session, unless the browser refuses to remember it.
@@ -74,16 +65,12 @@ const toOption = ({ name, email }: { name?: string | null, email: string }): Opt
 // A group is picked through an option of its own, never written to.
 const GROUP_OPTION_PREFIX = "group:";
 
-const isWritable = (entry: AddressBookEntry) => entry.kind === "group" || isAddressBookPerson(entry);
-
 export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed, getRecipients, ...props }: RhfContactComboBoxProps) => {
     const { t } = useTranslation();
     const modals = useModals();
-    const config = useConfig();
     const { control, setValue } = useFormContext();
-    const [searchQuery, setSearchQuery] = useState("");
-    const [addressBookQuery, setAddressBookQuery] = useState("");
-    const searchAddressBookLater = useDebounceCallback(setAddressBookQuery, ADDRESS_BOOK_SEARCH_DELAY);
+    const addressBook = useAddressBookSuggestions();
+    const searchQuery = addressBook.query;
     const queryClient = useQueryClient();
     const pickGroupMembers = useGroupMembersPick({ name: props.name, getRecipients, onRecipientsNamed });
     const contactsQuery = useContactsList({ mailbox_id: mailbox?.id }, {
@@ -149,32 +136,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         [searchableContacts, searchQuery]
     );
 
-    const isAddressBookSearchable = config.CONTACTS_ENABLED && searchQuery.length >= ADDRESS_BOOK_MIN_QUERY_LENGTH;
-    const addressBookSearch = useAddressBookSearch(
-        { q: addressBookQuery, limit: ADDRESS_BOOK_SEARCH_LIMIT },
-        {
-            query: {
-                enabled: config.CONTACTS_ENABLED && addressBookQuery.length >= ADDRESS_BOOK_MIN_QUERY_LENGTH,
-                staleTime: ADDRESS_BOOK_STALE_TIME,
-                // Contacts unavailable, the mailbox's own suggestions are
-                // enough: no point in insisting while the user types.
-                retry: false,
-                placeholderData: keepPreviousData,
-            },
-        }
-    );
-    const addressBookResults = addressBookSearch.data?.status === 200 ? addressBookSearch.data.data : undefined;
-    const addressBookEntries = useMemo(() => {
-        if (!isAddressBookSearchable || !addressBookResults) return [];
-        const entries = addressBookResults.filter(isWritable);
-        if (!addressBookSearch.isPlaceholderData) return entries;
-        // Found for what was typed before, shown until the results for what
-        // is typed now come: only those still matching it.
-        return StringHelper.search(
-            entries.map((entry) => StringHelper.toSearchable(entry, entry.name, entry.email)),
-            searchQuery
-        );
-    }, [isAddressBookSearchable, addressBookResults, addressBookSearch.isPlaceholderData, searchQuery]);
+    const addressBookEntries = addressBook.entries;
     const addressBookPeople = useMemo(() => addressBookEntries.filter(isAddressBookPerson), [addressBookEntries]);
     const groupsByValue = useMemo(
         () => new Map(
@@ -193,8 +155,8 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     const isInAddressBook = (email: string) => addressBookKeys.has(MailHelper.addressKey(email));
 
     const contactsOptions = useMemo(
-        () => [
-            ...addressBookEntries.map((entry) => isAddressBookPerson(entry) ? toOption(entry) : {
+        () => {
+            const addressBookOptions = addressBookEntries.map((entry) => isAddressBookPerson(entry) ? toOption(entry) : {
                 label: entry.name,
                 value: `${GROUP_OPTION_PREFIX}${entry.id}`,
                 render: () => (
@@ -210,12 +172,29 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
                         </div>
                     </div>
                 ),
-            }),
-            ...contacts
-                .filter(contact => contact.is_suggested && !addressBookKeys.has(MailHelper.addressKey(contact.email)))
-                .map(toOption),
-        ],
-        [addressBookEntries, addressBookKeys, contacts, t]
+            });
+            if (!addressBook.listsMailbox) return addressBookOptions;
+            const suggested = contacts.filter(contact => contact.is_suggested);
+            if (addressBook.listsMailboxFirst) {
+                // Contacts was late: what it found goes after the mailbox's
+                // correspondents, which are not pushed down.
+                const listed = new Set(suggested.map((contact) => MailHelper.addressKey(contact.email)));
+                return [
+                    ...suggested.map(toOption),
+                    ...addressBookOptions.filter((option) => !listed.has(MailHelper.addressKey(option.value ?? ""))),
+                ];
+            }
+            // The address book comes first, Contacts ranking what the user
+            // writes to most: a correspondent of the mailbox it holds too is
+            // not listed twice.
+            return [
+                ...addressBookOptions,
+                ...suggested
+                    .filter(contact => !addressBookKeys.has(MailHelper.addressKey(contact.email)))
+                    .map(toOption),
+            ];
+        },
+        [addressBookEntries, addressBookKeys, addressBook.listsMailbox, addressBook.listsMailboxFirst, contacts, t]
     );
 
     // Hidden suggestions only show up when searched for, and the combobox
@@ -328,17 +307,9 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
                     splitValues={MailHelper.splitAddressList}
                     valueTransformer={MailHelper.normalizeEmailDomain}
                     onChange={(value) => setValue(props.name, value, { shouldDirty: true })}
-                    onInputChange={(value) => {
-                        const query = value.trim();
-                        setSearchQuery(query);
-                        if (query.length >= ADDRESS_BOOK_MIN_QUERY_LENGTH) {
-                            searchAddressBookLater(query);
-                        } else {
-                            searchAddressBookLater.cancel();
-                            setAddressBookQuery(query);
-                        }
-                    }}
+                    onInputChange={addressBook.changeQuery}
                     options={contactsOptions}
+                    loadingMessage={addressBook.isLoading ? t("Searching your contacts…") : undefined}
                     onOptionPick={handleOptionPick}
                     fallbackSection={{ title: t("Hidden suggestions"), options: hiddenOptions, limit: HIDDEN_SUGGESTIONS_LIMIT }}
                     getOptionAction={getOptionAction}

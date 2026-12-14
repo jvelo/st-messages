@@ -23,15 +23,237 @@ import type {
 
 import type {
   AddressBookContactCreateRequest,
+  AddressBookContactLookup,
   AddressBookEntry,
+  AddressBookFindContactParams,
   AddressBookGroupMembers,
   AddressBookSearchParams,
+  PatchedAddressBookContactUpdateRequest,
 } from ".././models";
 
 import { fetchAPI } from "../../fetch-api";
 import type { ErrorType } from "../../fetch-api";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * The contact of the address book of the user holding the address.
+
+An address Contacts only collected from what the user did is not in
+their address book.
+ */
+export type addressBookFindContactResponse200 = {
+  data: AddressBookContactLookup;
+  status: 200;
+};
+
+export type addressBookFindContactResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type addressBookFindContactResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type addressBookFindContactResponseSuccess =
+  addressBookFindContactResponse200 & {
+    headers: Headers;
+  };
+export type addressBookFindContactResponseError = (
+  | addressBookFindContactResponse400
+  | addressBookFindContactResponse503
+) & {
+  headers: Headers;
+};
+
+export type addressBookFindContactResponse =
+  | addressBookFindContactResponseSuccess
+  | addressBookFindContactResponseError;
+
+export const getAddressBookFindContactUrl = (
+  params: AddressBookFindContactParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1.0/address-book/contacts/?${stringifiedParams}`
+    : `/api/v1.0/address-book/contacts/`;
+};
+
+export const addressBookFindContact = async (
+  params: AddressBookFindContactParams,
+  options?: RequestInit,
+): Promise<addressBookFindContactResponse> => {
+  return fetchAPI<addressBookFindContactResponse>(
+    getAddressBookFindContactUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getAddressBookFindContactQueryKey = (
+  params?: AddressBookFindContactParams,
+) => {
+  return [
+    `/api/v1.0/address-book/contacts/`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getAddressBookFindContactQueryOptions = <
+  TData = Awaited<ReturnType<typeof addressBookFindContact>>,
+  TError = ErrorType<void>,
+>(
+  params: AddressBookFindContactParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof addressBookFindContact>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getAddressBookFindContactQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof addressBookFindContact>>
+  > = ({ signal }) =>
+    addressBookFindContact(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof addressBookFindContact>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type AddressBookFindContactQueryResult = NonNullable<
+  Awaited<ReturnType<typeof addressBookFindContact>>
+>;
+export type AddressBookFindContactQueryError = ErrorType<void>;
+
+export function useAddressBookFindContact<
+  TData = Awaited<ReturnType<typeof addressBookFindContact>>,
+  TError = ErrorType<void>,
+>(
+  params: AddressBookFindContactParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof addressBookFindContact>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof addressBookFindContact>>,
+          TError,
+          Awaited<ReturnType<typeof addressBookFindContact>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAddressBookFindContact<
+  TData = Awaited<ReturnType<typeof addressBookFindContact>>,
+  TError = ErrorType<void>,
+>(
+  params: AddressBookFindContactParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof addressBookFindContact>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof addressBookFindContact>>,
+          TError,
+          Awaited<ReturnType<typeof addressBookFindContact>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAddressBookFindContact<
+  TData = Awaited<ReturnType<typeof addressBookFindContact>>,
+  TError = ErrorType<void>,
+>(
+  params: AddressBookFindContactParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof addressBookFindContact>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+
+export function useAddressBookFindContact<
+  TData = Awaited<ReturnType<typeof addressBookFindContact>>,
+  TError = ErrorType<void>,
+>(
+  params: AddressBookFindContactParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof addressBookFindContact>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getAddressBookFindContactQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
 
 /**
  * Add the address to the personal contacts of the user, once.
@@ -160,6 +382,143 @@ export const useAddressBookAddContact = <
   TContext
 > => {
   const mutationOptions = getAddressBookAddContactMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Give the contact another name, in Contacts.
+
+The rules of Contacts apply: the user renames their own contacts,
+not those of their organization nor those synced from a directory.
+ */
+export type addressBookUpdateContactResponse200 = {
+  data: AddressBookEntry;
+  status: 200;
+};
+
+export type addressBookUpdateContactResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type addressBookUpdateContactResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type addressBookUpdateContactResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type addressBookUpdateContactResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type addressBookUpdateContactResponseSuccess =
+  addressBookUpdateContactResponse200 & {
+    headers: Headers;
+  };
+export type addressBookUpdateContactResponseError = (
+  | addressBookUpdateContactResponse400
+  | addressBookUpdateContactResponse403
+  | addressBookUpdateContactResponse404
+  | addressBookUpdateContactResponse503
+) & {
+  headers: Headers;
+};
+
+export type addressBookUpdateContactResponse =
+  | addressBookUpdateContactResponseSuccess
+  | addressBookUpdateContactResponseError;
+
+export const getAddressBookUpdateContactUrl = (contactId: string) => {
+  return `/api/v1.0/address-book/contacts/${contactId}/`;
+};
+
+export const addressBookUpdateContact = async (
+  contactId: string,
+  patchedAddressBookContactUpdateRequest: PatchedAddressBookContactUpdateRequest,
+  options?: RequestInit,
+): Promise<addressBookUpdateContactResponse> => {
+  return fetchAPI<addressBookUpdateContactResponse>(
+    getAddressBookUpdateContactUrl(contactId),
+    {
+      ...options,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(patchedAddressBookContactUpdateRequest),
+    },
+  );
+};
+
+export const getAddressBookUpdateContactMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addressBookUpdateContact>>,
+    TError,
+    { contactId: string; data: PatchedAddressBookContactUpdateRequest },
+    TContext
+  >;
+  request?: SecondParameter<typeof fetchAPI>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addressBookUpdateContact>>,
+  TError,
+  { contactId: string; data: PatchedAddressBookContactUpdateRequest },
+  TContext
+> => {
+  const mutationKey = ["addressBookUpdateContact"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addressBookUpdateContact>>,
+    { contactId: string; data: PatchedAddressBookContactUpdateRequest }
+  > = (props) => {
+    const { contactId, data } = props ?? {};
+
+    return addressBookUpdateContact(contactId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddressBookUpdateContactMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addressBookUpdateContact>>
+>;
+export type AddressBookUpdateContactMutationBody =
+  PatchedAddressBookContactUpdateRequest;
+export type AddressBookUpdateContactMutationError = ErrorType<void>;
+
+export const useAddressBookUpdateContact = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addressBookUpdateContact>>,
+      TError,
+      { contactId: string; data: PatchedAddressBookContactUpdateRequest },
+      TContext
+    >;
+    request?: SecondParameter<typeof fetchAPI>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addressBookUpdateContact>>,
+  TError,
+  { contactId: string; data: PatchedAddressBookContactUpdateRequest },
+  TContext
+> => {
+  const mutationOptions = getAddressBookUpdateContactMutationOptions(options);
 
   return useMutation(mutationOptions, queryClient);
 };

@@ -28,6 +28,8 @@ export type ConfigRetrieve200 = {
   readonly DRIVE?: ConfigRetrieve200DRIVE;
   /** Whether recipients are also searched in Contacts */
   readonly CONTACTS_ENABLED: boolean;
+  /** The Contacts app, where a contact opens at <url>/contacts/<id> */
+  readonly CONTACTS_FRONTEND_URL?: string;
   readonly SCHEMA_CUSTOM_ATTRIBUTES_USER: ConfigRetrieve200SCHEMACUSTOMATTRIBUTESUSER;
   readonly SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN: ConfigRetrieve200SCHEMACUSTOMATTRIBUTESMAILDOMAIN;
   /** Maximum size in bytes for outgoing email attachments */

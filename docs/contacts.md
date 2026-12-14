@@ -41,6 +41,13 @@ once the user pauses, the address book is searched too: its people come
 first, in the order Contacts ranks them, then the correspondents it does not
 hold. An address is never listed twice.
 
+The address book answers through the server, later than the mailbox's
+correspondents are found. The list waits for it, telling the user so, rather
+than changing under their eyes: what was found for the text typed before
+stays, as long as it still matches. When Contacts takes longer than a short
+delay, or failed, the mailbox's correspondents are listed first instead, and
+stay first until the field is cleared, what Contacts finds going after them.
+
 The name a suggestion shows goes with the recipient picked from it, in the
 `recipientNames` of the draft. It only names a correspondent the mailbox has
 no real name for yet: the name the mailbox already uses is never replaced,
