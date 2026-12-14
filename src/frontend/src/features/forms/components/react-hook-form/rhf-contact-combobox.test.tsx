@@ -448,7 +448,7 @@ describe("RhfContactComboBox", () => {
             contactsEnabled = true;
         });
 
-        it("searches it once the user pauses, its people first, a correspondent it holds too listed once", async () => {
+        it("searches it once the user pauses, its people listed with the mailbox's alphabetically, a correspondent it holds too listed once", async () => {
             answerAddressBook = async () => json(200, [person(JEAN, "Jean Dupont"), person(BOB, "Bob Léger")]);
             const { input } = await renderField([contact(BOB), contact(CAROL)]);
 
@@ -460,9 +460,22 @@ describe("RhfContactComboBox", () => {
 
             expect(addressBookSearches()).toEqual(["exa"]);
             expect(suggestedEmails()).toEqual([
-                expect.stringContaining(JEAN),
-                expect.stringContaining(BOB),
+                expect.stringContaining("Bob Léger"),
                 expect.stringContaining(CAROL),
+                expect.stringContaining(JEAN),
+            ]);
+        });
+
+        it("lists first those whose name or address starts with what is typed", async () => {
+            answerAddressBook = async () => json(200, [person("ajean@example.net", "Anne Jean")]);
+            const { input } = await renderField([contact(BOB, { name: "Jean Bob" })]);
+
+            await typeInto(input, "jean");
+            await pause();
+
+            expect(suggestedEmails()).toEqual([
+                expect.stringContaining("Jean Bob"),
+                expect.stringContaining("Anne Jean"),
             ]);
         });
 
@@ -482,9 +495,9 @@ describe("RhfContactComboBox", () => {
 
             expect(loadingRow()).toBeNull();
             expect(suggestedEmails()).toEqual([
-                expect.stringContaining(JEAN),
                 expect.stringContaining(BOB),
                 expect.stringContaining(CAROL),
+                expect.stringContaining(JEAN),
             ]);
         });
 

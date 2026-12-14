@@ -37,9 +37,12 @@ Messages never writes to a group, and sends nothing about the mailboxes.
 
 The recipient field keeps offering the correspondents of the mailbox written
 from, searched in the browser as the user types. From two characters on, and
-once the user pauses, the address book is searched too: its people come
-first, in the order Contacts ranks them, then the correspondents it does not
-hold. An address is never listed twice.
+once the user pauses, the address book is searched too. Its people and
+groups are listed with the correspondents of the mailbox: those whose name or
+address starts with what is typed first, then those with a word starting
+with it, then the others, each in alphabetical order of their name, else
+their address. An address is never listed twice: its entry of the address
+book is the one listed.
 
 The address book answers through the server, later than the mailbox's
 correspondents are found. The list waits for it, telling the user so, rather

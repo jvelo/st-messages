@@ -65,6 +65,31 @@ const toOption = ({ name, email }: { name?: string | null, email: string }): Opt
 // A group is picked through an option of its own, never written to.
 const GROUP_OPTION_PREFIX = "group:";
 
+/** A suggestion, from the address book or the mailbox. */
+type Suggestion = {
+    option: Option;
+    // What its row shows: a name, else an address.
+    name?: string | null;
+    email?: string | null;
+    // Listed once: an address, or a group.
+    key: string;
+};
+
+/**
+ * The suggestions matching what is typed best first, then in alphabetical
+ * order of their name, else their address, wherever they come from.
+ */
+const sortSuggestions = (suggestions: Suggestion[], query: string) => StringHelper
+    .sortBySearch(suggestions, query, ({ name, email }) => [name, email])
+    .map(({ option }) => option);
+
+const toSuggestion = (contact: { name?: string | null, email: string }): Suggestion => ({
+    option: toOption(contact),
+    name: contact.name,
+    email: contact.email,
+    key: MailHelper.addressKey(contact.email),
+});
+
 export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed, getRecipients, ...props }: RhfContactComboBoxProps) => {
     const { t } = useTranslation();
     const modals = useModals();
@@ -146,8 +171,8 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         ),
         [addressBookEntries]
     );
-    // The address book comes first, Contacts ranking what the user writes to
-    // most: a correspondent of the mailbox it holds too is not listed twice.
+    // A correspondent of the mailbox the address book holds too is not
+    // listed twice.
     const addressBookKeys = useMemo(
         () => new Set(addressBookPeople.map((person) => MailHelper.addressKey(person.email))),
         [addressBookPeople]
@@ -156,45 +181,46 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
 
     const contactsOptions = useMemo(
         () => {
-            const addressBookOptions = addressBookEntries.map((entry) => isAddressBookPerson(entry) ? toOption(entry) : {
-                label: entry.name,
-                value: `${GROUP_OPTION_PREFIX}${entry.id}`,
-                render: () => (
-                    <div className="c__user-row">
-                        <span className="c__combobox__group-avatar" aria-hidden="true">
-                            <Icon name="group" type={IconType.FILLED} size={IconSize.SMALL} />
-                        </span>
-                        <div className="c__user-row__info">
-                            <span className="c__user-row__name">{entry.name}</span>
-                            <span className="c__user-row__email">
-                                {t("Group of {{count}} members", { count: entry.members_count ?? 0 })}
+            const addressBookSuggestions = addressBookEntries.map((entry): Suggestion => isAddressBookPerson(entry) ? toSuggestion(entry) : {
+                option: {
+                    label: entry.name,
+                    value: `${GROUP_OPTION_PREFIX}${entry.id}`,
+                    render: () => (
+                        <div className="c__user-row">
+                            <span className="c__combobox__group-avatar" aria-hidden="true">
+                                <Icon name="group" type={IconType.FILLED} size={IconSize.SMALL} />
                             </span>
+                            <div className="c__user-row__info">
+                                <span className="c__user-row__name">{entry.name}</span>
+                                <span className="c__user-row__email">
+                                    {t("Group of {{count}} members", { count: entry.members_count ?? 0 })}
+                                </span>
+                            </div>
                         </div>
-                    </div>
-                ),
+                    ),
+                },
+                name: entry.name,
+                key: `${GROUP_OPTION_PREFIX}${entry.id}`,
             });
-            if (!addressBook.listsMailbox) return addressBookOptions;
-            const suggested = contacts.filter(contact => contact.is_suggested);
+            if (!addressBook.listsMailbox) return sortSuggestions(addressBookSuggestions, searchQuery);
+            const mailboxSuggestions = contacts.filter(contact => contact.is_suggested).map(toSuggestion);
             if (addressBook.listsMailboxFirst) {
                 // Contacts was late: what it found goes after the mailbox's
                 // correspondents, which are not pushed down.
-                const listed = new Set(suggested.map((contact) => MailHelper.addressKey(contact.email)));
+                const listed = new Set(mailboxSuggestions.map(({ key }) => key));
                 return [
-                    ...suggested.map(toOption),
-                    ...addressBookOptions.filter((option) => !listed.has(MailHelper.addressKey(option.value ?? ""))),
+                    ...sortSuggestions(mailboxSuggestions, searchQuery),
+                    ...sortSuggestions(addressBookSuggestions.filter(({ key }) => !listed.has(key)), searchQuery),
                 ];
             }
-            // The address book comes first, Contacts ranking what the user
-            // writes to most: a correspondent of the mailbox it holds too is
-            // not listed twice.
-            return [
-                ...addressBookOptions,
-                ...suggested
-                    .filter(contact => !addressBookKeys.has(MailHelper.addressKey(contact.email)))
-                    .map(toOption),
-            ];
+            // The address book holds the name the user gave: its entry is
+            // the one listed for an address the mailbox knows too.
+            return sortSuggestions([
+                ...addressBookSuggestions,
+                ...mailboxSuggestions.filter(({ key }) => !addressBookKeys.has(key)),
+            ], searchQuery);
         },
-        [addressBookEntries, addressBookKeys, addressBook.listsMailbox, addressBook.listsMailboxFirst, contacts, t]
+        [addressBookEntries, addressBookKeys, addressBook.listsMailbox, addressBook.listsMailboxFirst, contacts, searchQuery, t]
     );
 
     // Hidden suggestions only show up when searched for, and the combobox
@@ -202,9 +228,12 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     // the recipients already there are left out.
     const hiddenOptions = useMemo(
         () => searchQuery
-            ? contacts
-                .filter(contact => !contact.is_suggested && !addressBookKeys.has(MailHelper.addressKey(contact.email)))
-                .map(toOption)
+            ? sortSuggestions(
+                contacts
+                    .filter(contact => !contact.is_suggested && !addressBookKeys.has(MailHelper.addressKey(contact.email)))
+                    .map(toSuggestion),
+                searchQuery
+            )
             : [],
         [contacts, searchQuery, addressBookKeys]
     );
