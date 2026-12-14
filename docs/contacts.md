@@ -44,6 +44,14 @@ with it, then the others, each in alphabetical order of their name, else
 their address. An address is never listed twice: its entry of the address
 book is the one listed.
 
+A person of the address book is listed once for each of their addresses
+matching what is typed along with their name: every address when the name
+matches, only `bob@perso.example` when `perso` is typed. Contacts also finds
+people by what Messages does not see, such as their company: a person
+matching through none of their addresses is listed with all of them. The
+preferred address comes first among those matching as well. The members of a
+group are written to at their preferred address.
+
 The address book answers through the server, later than the mailbox's
 correspondents are found. The list waits for it, telling the user so, rather
 than changing under their eyes: what was found for the text typed before

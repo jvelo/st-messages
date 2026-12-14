@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Icon } from "@/features/ui/components/icon";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
-import { isAddressBookPerson, useGroupMembersPick } from "./use-group-members-pick";
+import { AddressBookPerson, isAddressBookPerson, useGroupMembersPick } from "./use-group-members-pick";
 import { useAddressBookSuggestions } from "./use-address-book-suggestions";
 
 type RhfContactComboBoxProps = Omit<ComboBoxProps, 'options' | 'onOptionPick'> & {
@@ -89,6 +89,19 @@ const toSuggestion = (contact: { name?: string | null, email: string }): Suggest
     email: contact.email,
     key: MailHelper.addressKey(contact.email),
 });
+
+/**
+ * The suggestions of a person of the address book, one an address, for
+ * what is typed: the addresses matching it along with their name, so every
+ * one when their name does. When none does, Contacts found the person by
+ * what Messages does not see, such as their company: every address again.
+ * The preferred address comes first.
+ */
+const personSuggestions = (person: AddressBookPerson, query: string): Suggestion[] => {
+    const matching = person.emails.filter((email) => StringHelper.matchesSearch(query, person.name, email));
+    return (matching.length > 0 ? matching : person.emails)
+        .map((email) => toSuggestion({ name: person.name, email }));
+};
 
 export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed, getRecipients, ...props }: RhfContactComboBoxProps) => {
     const { t } = useTranslation();
@@ -171,17 +184,17 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
         ),
         [addressBookEntries]
     );
-    // A correspondent of the mailbox the address book holds too is not
-    // listed twice.
+    // Every address the people found hold: the mailbox offers no hiding of
+    // a suggestion the address book makes.
     const addressBookKeys = useMemo(
-        () => new Set(addressBookPeople.map((person) => MailHelper.addressKey(person.email))),
+        () => new Set(addressBookPeople.flatMap((person) => person.emails.map((email) => MailHelper.addressKey(email)))),
         [addressBookPeople]
     );
     const isInAddressBook = (email: string) => addressBookKeys.has(MailHelper.addressKey(email));
 
     const contactsOptions = useMemo(
         () => {
-            const addressBookSuggestions = addressBookEntries.map((entry): Suggestion => isAddressBookPerson(entry) ? toSuggestion(entry) : {
+            const addressBookSuggestions = addressBookEntries.flatMap((entry): Suggestion[] => isAddressBookPerson(entry) ? personSuggestions(entry, searchQuery) : [{
                 option: {
                     label: entry.name,
                     value: `${GROUP_OPTION_PREFIX}${entry.id}`,
@@ -201,7 +214,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
                 },
                 name: entry.name,
                 key: `${GROUP_OPTION_PREFIX}${entry.id}`,
-            });
+            }]);
             if (!addressBook.listsMailbox) return sortSuggestions(addressBookSuggestions, searchQuery);
             const mailboxSuggestions = contacts.filter(contact => contact.is_suggested).map(toSuggestion);
             if (addressBook.listsMailboxFirst) {
@@ -213,14 +226,15 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
                     ...sortSuggestions(addressBookSuggestions.filter(({ key }) => !listed.has(key)), searchQuery),
                 ];
             }
-            // The address book holds the name the user gave: its entry is
-            // the one listed for an address the mailbox knows too.
+            // The address book holds the name the user gave: its suggestion
+            // is the one listed for an address the mailbox knows too.
+            const listed = new Set(addressBookSuggestions.map(({ key }) => key));
             return sortSuggestions([
                 ...addressBookSuggestions,
-                ...mailboxSuggestions.filter(({ key }) => !addressBookKeys.has(key)),
+                ...mailboxSuggestions.filter(({ key }) => !listed.has(key)),
             ], searchQuery);
         },
-        [addressBookEntries, addressBookKeys, addressBook.listsMailbox, addressBook.listsMailboxFirst, contacts, searchQuery, t]
+        [addressBookEntries, addressBook.listsMailbox, addressBook.listsMailboxFirst, contacts, searchQuery, t]
     );
 
     // Hidden suggestions only show up when searched for, and the combobox
@@ -242,7 +256,10 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     // the mailbox may not know this correspondent by any name yet.
     const namesByAddress = useMemo(
         () => new Map(
-            [...contacts, ...addressBookPeople]
+            [
+                ...contacts,
+                ...addressBookPeople.flatMap((person) => person.emails.map((email) => ({ name: person.name, email }))),
+            ]
                 .filter((entry) => entry.name)
                 .map((entry) => [MailHelper.addressKey(entry.email), entry.name!])
         ),

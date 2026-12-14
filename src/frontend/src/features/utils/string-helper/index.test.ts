@@ -117,6 +117,20 @@ describe('StringHelper', () => {
     });
   });
 
+  describe('matchesSearch', () => {
+    it('needs every word of the query, in one of the texts, case and accents aside', () => {
+      expect(StringHelper.matchesSearch('élo MAR', 'Elodie Marchand')).toBe(true);
+      expect(StringHelper.matchesSearch('elodie perso', 'Élodie Marchand', 'elodie@perso.example')).toBe(true);
+      expect(StringHelper.matchesSearch('elodie perso', 'Élodie Marchand', 'elodie@work.example')).toBe(false);
+      expect(StringHelper.matchesSearch('perso', null, undefined)).toBe(false);
+    });
+
+    it('matches every text, even none, for an empty query', () => {
+      expect(StringHelper.matchesSearch(' ', 'Bob')).toBe(true);
+      expect(StringHelper.matchesSearch('', null)).toBe(true);
+    });
+  });
+
   describe('sortBySearch', () => {
     type Person = { name: string | null, email: string };
     const sorted = (people: Person[], query: string) => StringHelper.sortBySearch(

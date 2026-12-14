@@ -76,11 +76,12 @@ const holdPatch = () => {
 /** How the server answers the list, by default at once. */
 let answerList = async () => json(200, serverContacts);
 
-const person = (email: string, name: string): AddressBookEntry => ({
+const person = (email: string, name: string, emails = email ? [email] : []): AddressBookEntry => ({
     id: `${email}-card`,
     kind: "individual",
     name,
     email,
+    emails,
     members_count: null,
     is_organization: false,
 });
@@ -562,6 +563,51 @@ describe("RhfContactComboBox", () => {
             expect(suggestedEmails()).toEqual([expect.stringContaining(BOB)]);
         });
 
+        describe("with a person holding several addresses", () => {
+            const WORK = "jean.dupont@work.example";
+            const HOME = "jdupont@home.example";
+
+            beforeEach(() => {
+                answerAddressBook = async () => json(200, [person(WORK, "Jean Dupont", [WORK, HOME])]);
+            });
+
+            it.each([
+                // Their name matches: every address, the preferred one first.
+                ["jean", [WORK, HOME]],
+                // Only some addresses match.
+                ["home", [HOME]],
+                ["dupont hom", [HOME]],
+                // Contacts found them by what Messages does not see.
+                ["mairie", [WORK, HOME]],
+            ])("lists for %j a suggestion an address: %j", async (query, emails) => {
+                const { input } = await renderField([]);
+
+                await typeInto(input, query);
+                await pause();
+
+                expect(suggestedEmails()).toEqual(emails.map((email) => expect.stringContaining(email)));
+            });
+
+            it("names each, and lists once an address the mailbox knows too", async () => {
+                const onRecipientsNamed = vi.fn();
+                const { input } = await renderField([contact(HOME, { name: "Jeannot" })], { onRecipientsNamed });
+
+                await typeInto(input, "jean");
+                await pause();
+
+                expect(suggestedEmails()).toEqual([
+                    expect.stringContaining(WORK),
+                    expect.stringContaining(HOME),
+                ]);
+                expect(suggestedEmails().every((text) => text.includes("Jean Dupont"))).toBe(true);
+
+                await pressKey(input, { key: "ArrowDown" });
+                await pressKey(input, { key: "Enter" });
+
+                expect(onRecipientsNamed).toHaveBeenCalledWith({ [HOME]: "Jean Dupont" });
+            });
+        });
+
         it("tells the name of the recipient picked from it", async () => {
             answerAddressBook = async () => json(200, [person(JEAN, "Jean Dupont")]);
             const onRecipientsNamed = vi.fn();
@@ -580,6 +626,7 @@ describe("RhfContactComboBox", () => {
                 kind: "group",
                 name: "Services techniques",
                 email: null,
+                emails: [],
                 members_count: 4,
                 is_organization: true,
             };

@@ -23,6 +23,8 @@ export type AddressBookEntry = {
    * @nullable
    */
   readonly email: string | null;
+  /** Every address, the preferred one first */
+  readonly emails: readonly string[];
   /**
    * For a group, the members the user sees
    * @nullable

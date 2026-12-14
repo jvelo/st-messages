@@ -28,6 +28,7 @@ const JEAN_CONTACT: AddressBookEntry = {
     kind: "individual",
     name: "Jean Dupont",
     email: JEAN.email,
+    emails: [JEAN.email],
     members_count: null,
     is_organization: false,
 };

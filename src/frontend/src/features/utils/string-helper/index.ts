@@ -79,6 +79,18 @@ export class StringHelper {
     }
 
     /**
+     * Whether texts match a query as `search` matches a value: every word of
+     * the query in one of them, case and accents aside. Every text matches
+     * an empty query.
+     * @param query The query typed.
+     * @param texts The texts, such as a name and an address.
+     * @returns Whether they match.
+     */
+    static matchesSearch(query: string, ...texts: (string | null | undefined)[]): boolean {
+        return StringHelper.searchRank(StringHelper.toSearchable(null, ...texts), query) !== SEARCH_RANK.NO_MATCH;
+    }
+
+    /**
      * Sort values by how well they match a query, as `search` ranks them,
      * then alphabetically by their first text, case and accents aside.
      * Unlike `search`, a value matching no word of the query is kept, last:
