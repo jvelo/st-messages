@@ -40,6 +40,7 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
     const [copied, setCopied] = useState(false);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     const popoverRef = useRef<HTMLDivElement>(null);
+    const name = MailHelper.displayName(contact.name);
 
     const handleCopy = async (event: React.MouseEvent<HTMLButtonElement>) => {
         event.preventDefault();
@@ -67,10 +68,10 @@ export const ContactPopover = ({ contact, senderUserName, deliveryStatus, delive
         <Popover {...popoverProps}>
             <div ref={popoverRef} className="contact-popover">
                 <div className="contact-popover__identity">
-                    <UserAvatar fullName={contact.name || contact.email} size="large" />
+                    <UserAvatar fullName={name || contact.email} size="large" />
                     <div className="contact-popover__identity-info">
-                        <p title={contact.name || contact.email}>
-                            <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
+                        <p title={name || contact.email}>
+                            <strong className="contact-popover__identity-name">{name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
                         </p>
                         <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
                             <span>{contact.email}</span>

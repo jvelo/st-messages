@@ -16,8 +16,8 @@ from jmap_email import (
     ComposeError,
     compose_email,
     find_header,
-    first_address_email,
     parse_email,
+    single_from_address,
 )
 
 from core import models
@@ -619,7 +619,10 @@ def send_message(message: models.Message, force_mta_out: bool = False):
                     )
                 return
 
-            if first_address_email(parsed_email.get("from")) != message.sender.email:
+            # Exactly one From, and it is the sender: a receiver may show a
+            # second one as the author of a message we deliver for this one.
+            sender = single_from_address(parsed_email)
+            if sender is None or sender["email"] != message.sender.email:
                 raise ValueError("Mailbox email does not match the raw message sender")
 
             message.sent_at = timezone.now()

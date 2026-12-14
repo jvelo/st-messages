@@ -49,7 +49,7 @@ const toOption = (contact: ContactSuggestion): Option => ({
     value: contact.email,
     render: () => (
         <UserRow
-            fullName={contact.name || undefined}
+            fullName={MailHelper.displayName(contact.name) ?? undefined}
             email={contact.email}
         />
     ),

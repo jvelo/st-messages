@@ -12,6 +12,7 @@ Rules applied for every backend:
   - DKIM must be present AND pass (else ``"none"``).
   - If DMARC is present and fails, return ``"fail"`` — even if DKIM passes.
   - If DMARC is absent or passes, DKIM alone decides.
+  - A message without exactly one From address is never verified.
 
 The backend is picked by ``SPAM_CONFIG["inbound_auth"]``:
   - ``"native"``: verify DKIM locally (crypto + DNS) AND require the signing
@@ -40,7 +41,7 @@ import logging
 import re
 from typing import Any
 
-from jmap_email import first_address_email
+from jmap_email import single_from_address
 from jmap_email.types import JmapEmail
 
 from core.mda.addresses import address_domain, ascii_lower, normalize_domain
@@ -174,16 +175,17 @@ def _ar_outcome(check: str, ar_values: list[str]) -> str | None:
 
 
 def _from_header_domain(parsed_email: JmapEmail) -> str | None:
-    """Return the canonical domain of the RFC5322 From address, or ``None``.
+    """Return the canonical domain of the RFC5322 From address, or ``None``
+    when the message has no single From address.
 
     ASCII-folded, never ``str.lower()``: this domain is compared against a
     DKIM ``d=`` for alignment, and Unicode folding would let two different
     domains compare equal.
     """
-    from_email = first_address_email(parsed_email.get("from"))
-    if not from_email:
+    sender = single_from_address(parsed_email)
+    if sender is None:
         return None
-    domain = normalize_domain(address_domain(from_email.strip()).rstrip("."))
+    domain = normalize_domain(address_domain(sender["email"]).rstrip("."))
     return domain or None
 
 
@@ -426,5 +428,10 @@ def check_inbound_authentication(
     if dmarc == _FAIL:
         return VERDICT_FORGED
     if dkim != _PASS:
+        return VERDICT_UNVERIFIED
+    # The checks vouch for one domain. Without exactly one From address there
+    # is no author they vouch for: with ``a@x.com, b@y.com`` a relay may have
+    # checked x.com only (OpenDMARC reads the first address). RFC 9989 §11.5.
+    if single_from_address(parsed_email) is None:
         return VERDICT_UNVERIFIED
     return None
