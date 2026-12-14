@@ -224,22 +224,44 @@ describe("ContactPopover, the address book of the user", () => {
 
     it("renames a contact it holds, as soon as the popover opens", async () => {
         answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, name: "Jean D." } });
-        answerUpdate = async () => json(200, { ...JEAN_CONTACT, name: "Jean Dupont" });
+        answerUpdate = async () => json(200, { ...JEAN_CONTACT, name: "Jean Dupont (DSI)" });
         await renderChip(JEAN);
 
         expect(actionButton("Add to contacts")).toBeNull();
         await click(actionButton("Edit the contact")!);
         expect(nameInput()!.value).toBe("Jean D.");
         expect(submitButton()!.getAttribute("aria-label")).toBe("Save");
-        await typeInto(nameInput()!, "Jean Dupont");
+        await typeInto(nameInput()!, "Jean Dupont (DSI)");
         await click(submitButton()!);
 
         expect(requests("PATCH").map(({ url, body }) => ({ path: new URL(url, window.location.origin).pathname, body }))).toEqual([{
             path: `/api/v1.0/address-book/contacts/${JEAN_CONTACT.id}/`,
-            body: { name: "Jean Dupont" },
+            body: { name: "Jean Dupont (DSI)" },
         }]);
         expect(await textOf(addToast.mock.calls[0][0])).toBe("The contact {{email}} is updated.");
         expect(nameInput()).toBeNull();
+        expect(shownName()).toBe("Jean Dupont (DSI)");
+    });
+
+    it("shows the name of the contact it holds rather than the mailbox's", async () => {
+        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, name: "Jean (DSI)" } });
+        await renderChip(JEAN);
+
+        expect(shownName()).toBe("Jean (DSI)");
+        expect(document.querySelector(".contact-popover__identity p")?.getAttribute("title")).toBe("Jean (DSI)");
+    });
+
+    it("shows the mailbox's name for an address it does not hold", async () => {
+        await renderChip(JEAN);
+
+        expect(shownName()).toBe(JEAN.name);
+    });
+
+    it("shows the mailbox's name while it is unavailable", async () => {
+        answerLookup = async () => json(503, { detail: "The address book is unavailable." });
+        await renderChip(JEAN);
+
+        expect(shownName()).toBe(JEAN.name);
     });
 
     it("keeps a contact from losing its name", async () => {

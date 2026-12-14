@@ -74,7 +74,8 @@ Nothing moves without the user.
 
 The popover of an address in a thread looks the address up in the address
 book of the user when it opens, when Contacts is configured, except on the
-user's own address. Its top right corner then offers:
+user's own address. It then shows the name of the contact holding it, rather
+than the one the mailbox knows it by, and its top right corner offers:
 
 - **Add to contacts**, for an address the address book does not hold: the
   address goes to the personal contacts of whoever adds it, whatever mailbox

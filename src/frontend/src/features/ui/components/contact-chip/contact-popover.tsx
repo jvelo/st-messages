@@ -86,7 +86,10 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
     const statusConfig = deliveryStatus ? getStatusConfig(deliveryStatus.status, t) : null;
     const showDeliverySection = statusConfig !== null;
 
-    const avatar = <UserAvatar fullName={contact.name || contact.email} size="large" />;
+    // The name the user gave in their address book, else the one the mailbox
+    // knows the address by.
+    const name = addressBook.entry?.name || contact.name;
+    const avatar = <UserAvatar fullName={name || contact.email} size="large" />;
     const email = (
         <button type="button" className="contact-popover__identity-email" onClick={handleCopy}>
             <span>{contact.email}</span>
@@ -109,8 +112,8 @@ const ContactCard = ({ contact, senderUserName, deliveryStatus, deliveryActions,
                 <div className="contact-popover__identity">
                     {avatar}
                     <div className="contact-popover__identity-info">
-                        <p title={contact.name || contact.email}>
-                            <strong className="contact-popover__identity-name">{contact.name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
+                        <p title={name || contact.email}>
+                            <strong className="contact-popover__identity-name">{name || MailHelper.splitEmail(contact.email)?.[0] || contact.email}</strong>
                         </p>
                         {email}
                     </div>
