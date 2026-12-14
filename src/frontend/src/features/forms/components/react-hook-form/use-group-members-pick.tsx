@@ -24,7 +24,8 @@ type UseGroupMembersPickOptions = {
 /**
  * Turns a group of the address book into its members, added to a recipient
  * field: the message goes to each of them, never to the group, so sending it
- * asks nothing of Contacts. Who could not be added is told to the user.
+ * asks nothing of Contacts. The members show up in the field: only who could
+ * not be added is told to the user.
  */
 export const useGroupMembersPick = ({ name, getRecipients, onRecipientsNamed }: UseGroupMembersPickOptions) => {
     const { t } = useTranslation();
@@ -68,6 +69,7 @@ export const useGroupMembersPick = ({ name, getRecipients, onRecipientsNamed }: 
         const withoutAddress = members.filter((member) => !member.email);
         const unnamed = withoutAddress.length - NAMED_MEMBERS_LIMIT;
         const notListed = count - members.length;
+        if (withoutAddress.length === 0 && notListed === 0) return;
         const notices = [
             t("{{count}} members of {{group}} added.", { count: added.length, group: group.name }),
             addresses.length > added.length && t("{{count}} already among the recipients.", {
@@ -85,7 +87,7 @@ export const useGroupMembersPick = ({ name, getRecipients, onRecipientsNamed }: 
             }),
         ].filter((notice): notice is string => !!notice);
         addToast(
-            <ToasterItem type={withoutAddress.length > 0 || notListed > 0 ? "warning" : "info"}>
+            <ToasterItem type="warning">
                 <span>{notices.join(" ")}</span>
             </ToasterItem>
         );

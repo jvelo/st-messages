@@ -630,6 +630,23 @@ describe("RhfContactComboBox", () => {
                 expect(notice).toContain("{{count}} more not added: a message cannot have that many recipients.");
             });
 
+            it("adds its members without a word when none is left out", async () => {
+                answerGroupMembers = async () => json(200, {
+                    group: SERVICES,
+                    count: 2,
+                    members: [person(JEAN, "Jean Dupont"), person(BOB, "Bob Léger")],
+                });
+                const { input } = await renderField([], { getRecipients: () => [BOB] });
+
+                await typeInto(input, "serv");
+                await pause();
+                await pressKey(input, { key: "Enter" });
+                await settle();
+
+                expect(fieldRecipients()).toEqual([JEAN]);
+                expect(addToast).not.toHaveBeenCalled();
+            });
+
             it("adds nothing when its members cannot be fetched", async () => {
                 const { input } = await renderField([]);
 

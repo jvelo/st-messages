@@ -59,9 +59,9 @@ and is the one sent in the headers.
 
 A group of the address book is offered among the suggestions, with the
 number of its members. Picking it adds its members to the field, never the
-group itself, so sending the message asks nothing of Contacts. The user is
-told who was added, who was already a recipient, who has no address, and
-who could not be added past `MAX_RECIPIENTS_PER_MESSAGE`. Each member comes
+group itself, so sending the message asks nothing of Contacts. The members
+show up in the field: the user is only told when some could not be added,
+having no address, or past `MAX_RECIPIENTS_PER_MESSAGE`. Each member comes
 with their name, as a person picked from the address book does.
 
 Past `VISIBLE_RECIPIENTS_WARNING_THRESHOLD` addresses in To and Cc, which
