@@ -104,69 +104,6 @@
                 }
             }
         },
-        "/api/v1.0/address-book/contacts/{contact_id}/": {
-            "patch": {
-                "operationId": "address_book_update_contact",
-                "description": "Give the contact another name, in Contacts.\n\nThe rules of Contacts apply: the user renames their own contacts,\nnot those of their organization nor those synced from a directory.",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "contact_id",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "third-party/contacts"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedAddressBookContactUpdateRequest"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedAddressBookContactUpdateRequest"
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookieAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/AddressBookEntry"
-                                }
-                            }
-                        },
-                        "description": ""
-                    },
-                    "400": {
-                        "description": "Contacts refuses this name"
-                    },
-                    "403": {
-                        "description": "The user may not edit this contact"
-                    },
-                    "404": {
-                        "description": "The user sees no such contact"
-                    },
-                    "503": {
-                        "description": "Contacts is unavailable"
-                    }
-                }
-            }
-        },
         "/api/v1.0/address-book/groups/{group_id}/members/": {
             "get": {
                 "operationId": "address_book_group_members",
@@ -8416,17 +8353,11 @@
                         "type": "boolean",
                         "readOnly": true,
                         "description": "Kept by the organization rather than by the user"
-                    },
-                    "is_editable": {
-                        "type": "boolean",
-                        "readOnly": true,
-                        "description": "The user may rename this person from Messages"
                     }
                 },
                 "required": [
                     "email",
                     "id",
-                    "is_editable",
                     "is_organization",
                     "kind",
                     "members_count",
@@ -11623,17 +11554,6 @@
                     "mimetype",
                     "size"
                 ]
-            },
-            "PatchedAddressBookContactUpdateRequest": {
-                "type": "object",
-                "description": "A new name for a contact of the address book of the user.",
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 255
-                    }
-                }
             },
             "PatchedChannelRequest": {
                 "type": "object",

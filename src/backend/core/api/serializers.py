@@ -3732,10 +3732,6 @@ class AddressBookEntrySerializer(serializers.Serializer):
         read_only=True,
         help_text="Kept by the organization rather than by the user",
     )
-    is_editable = serializers.BooleanField(
-        read_only=True,
-        help_text="The user may rename this person from Messages",
-    )
 
 
 class AddressBookContactLookupSerializer(serializers.Serializer):
@@ -3746,12 +3742,6 @@ class AddressBookContactLookupSerializer(serializers.Serializer):
         allow_null=True,
         help_text="None when the address is not in the address book",
     )
-
-
-class AddressBookContactUpdateSerializer(serializers.Serializer):
-    """A new name for a contact of the address book of the user."""
-
-    name = serializers.CharField(max_length=255)
 
 
 class AddressBookGroupMembersSerializer(serializers.Serializer):

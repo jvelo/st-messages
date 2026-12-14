@@ -180,39 +180,3 @@ class AddressBookContactsView(APIView):
             )
 
         return _relay(add)
-
-
-class AddressBookContactView(APIView):
-    """Rename a person of the address book of the user."""
-
-    permission_classes = [permissions.IsAuthenticated]
-
-    @extend_schema(
-        operation_id="address_book_update_contact",
-        tags=["third-party/contacts"],
-        request=serializers.AddressBookContactUpdateSerializer,
-        responses={
-            200: serializers.AddressBookEntrySerializer,
-            400: OpenApiResponse(description="Contacts refuses this name"),
-            403: OpenApiResponse(description="The user may not edit this contact"),
-            404: OpenApiResponse(description="The user sees no such contact"),
-            503: UNAVAILABLE_RESPONSE,
-        },
-    )
-    def patch(self, request, contact_id):
-        """Give the contact another name, in Contacts.
-
-        The rules of Contacts apply: the user renames their own contacts,
-        not those of their organization nor those synced from a directory.
-        """
-        body = serializers.AddressBookContactUpdateSerializer(data=request.data)
-        body.is_valid(raise_exception=True)
-        return _relay(
-            lambda: Response(
-                serializers.AddressBookEntrySerializer(
-                    get_contacts_client(request).rename_contact(
-                        contact_id, body.validated_data["name"]
-                    )
-                ).data
-            )
-        )

@@ -87,20 +87,7 @@ class TestEntries:
             kind="individual",
             name="Jean Dupont",
             email="jean.dupont@brigny.example",
-            is_editable=True,
         )
-
-    @pytest.mark.parametrize(
-        "vendor",
-        [
-            {"numerique.gouv.fr:isOrg": True},
-            {"numerique.gouv.fr:source": "directory"},
-            {"numerique.gouv.fr:isCollected": True},
-        ],
-    )
-    def test_read_only_person(self, vendor):
-        """A person of the organization, synced, or collected is not renamed."""
-        assert not AddressBookEntry.from_card({**JEAN, **vendor}).is_editable
 
     def test_group(self):
         """A group comes with the number of its members."""
@@ -364,45 +351,6 @@ def test_find_contact_past_a_collected_address(client):
     )
 
     assert client.find_contact("jean@perso.example").id == JEAN["uid"][9:]
-
-
-@responses.activate
-def test_rename_contact(client):
-    """The new name goes to Contacts, which answers with the contact."""
-    responses.patch(
-        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
-        json={**JEAN, "name": {"full": "Jean D."}},
-    )
-
-    entry = client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
-
-    assert entry.name == "Jean D."
-    assert responses.calls[0].request.body == b'{"name": "Jean D."}'
-
-
-@responses.activate
-@pytest.mark.parametrize("status", [403, 404])
-def test_rename_contact_refused(client, status):
-    """A contact the user may not edit, or does not see: told to the user."""
-    responses.patch(
-        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
-        json={"detail": "This contact is read-only."},
-        status=status,
-    )
-
-    with pytest.raises(ContactsRequestError) as error:
-        client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
-
-    assert error.value.status_code == status
-
-
-@responses.activate
-def test_rename_contact_with_a_refused_channel(client):
-    """A refused channel makes Contacts unavailable, as for any call."""
-    responses.patch(f"{API}/contacts/11111111-1111-1111-1111-111111111111/", status=401)
-
-    with pytest.raises(ContactsUnavailableError):
-        client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
 
 
 @pytest.mark.parametrize(
