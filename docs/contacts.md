@@ -27,7 +27,9 @@ holds a Contacts credential.
 |-------------------|-------------------|---------|
 | `GET /api/v1.0/address-book/search/?q=` | `GET /external_api/v1.0/search/` | People and groups matching what the user types in a recipient field. |
 | `GET /api/v1.0/address-book/groups/{id}/members/` | `GET /external_api/v1.0/groups/{id}/members/` | The members of a group picked as recipient. |
+| `GET /api/v1.0/address-book/contacts/?email=` | `GET /external_api/v1.0/search/` | The contact holding an address, if any: Contacts looks up no address, so its search finds it and Messages keeps the card holding it exactly. An address Contacts only collected is not a contact. |
 | `POST /api/v1.0/address-book/contacts/` | `POST /external_api/v1.0/contacts/` | "Add to contacts" on an address. |
+| `PATCH /api/v1.0/address-book/contacts/{id}/` | `PATCH /external_api/v1.0/contacts/{id}/` | Renaming a contact of the user, once Contacts offers it. |
 
 Messages never writes to a group, and sends nothing about the mailboxes.
 
@@ -85,7 +87,7 @@ user sees there either way.
 - **`channel`**: Messages authenticates as itself with a Contacts channel
   (`X-Channel-Id` and `X-API-Key` headers), and names the user with
   `on_behalf_of` (their email). This is the intended production setup, as for
-  the calendar. It needs Contacts to accept a channel on the three endpoints
+  the calendar. It needs Contacts to accept a channel on the endpoints
   above, which it does not yet.
 
 ## When Contacts is unavailable

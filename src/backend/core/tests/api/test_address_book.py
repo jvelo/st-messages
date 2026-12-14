@@ -71,6 +71,7 @@ def test_search(api_client):
             "email": "jean.dupont@brigny.example",
             "members_count": None,
             "is_organization": False,
+            "is_editable": True,
         },
         {
             "id": GROUP_ID,
@@ -79,6 +80,7 @@ def test_search(api_client):
             "email": None,
             "members_count": 2,
             "is_organization": True,
+            "is_editable": False,
         },
     ]
     assert responses.calls[0].request.params["q"] == "dup"
@@ -233,6 +235,106 @@ def test_add_contact_not_an_address(api_client):
     """What is not an address never reaches Contacts."""
     response = api_client.post(
         reverse("address-book-contacts"), {"email": "a, b@c.d"}, format="json"
+    )
+
+    assert response.status_code == 400
+
+
+@responses.activate
+@override_settings(**CHANNEL)
+def test_find_contact(api_client):
+    """The contact holding the address, if the address book has one."""
+    responses.get(f"{API}/search/", json={"results": [JEAN]})
+
+    response = api_client.get(
+        reverse("address-book-contacts"), {"email": "Jean.Dupont@brigny.example"}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["contact"]["id"] == "11111111-1111-1111-1111-111111111111"
+
+
+@responses.activate
+@override_settings(**CHANNEL)
+def test_find_no_contact(api_client):
+    """An address the address book does not hold: no contact."""
+    responses.get(f"{API}/search/", json={"results": []})
+
+    response = api_client.get(
+        reverse("address-book-contacts"), {"email": "jean.dupont@brigny.example"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"contact": None}
+
+
+@override_settings(**CHANNEL)
+@pytest.mark.parametrize("email", ["", "a, b@c.d"])
+def test_find_contact_not_an_address(api_client, email):
+    """What is not an address never reaches Contacts."""
+    response = api_client.get(reverse("address-book-contacts"), {"email": email})
+
+    assert response.status_code == 400
+
+
+@responses.activate
+@override_settings(**CHANNEL)
+def test_rename_contact(api_client):
+    """The new name goes to Contacts, the contact comes back."""
+    responses.patch(
+        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
+        json={**JEAN, "name": {"full": "Jean D."}},
+    )
+
+    response = api_client.patch(
+        reverse(
+            "address-book-contact",
+            kwargs={"contact_id": "11111111-1111-1111-1111-111111111111"},
+        ),
+        {"name": " Jean D. "},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Jean D."
+    assert responses.calls[0].request.body == b'{"name": "Jean D."}'
+
+
+@responses.activate
+@override_settings(**CHANNEL)
+@pytest.mark.parametrize("status", [403, 404])
+def test_rename_contact_refused_by_contacts(api_client, status):
+    """Why Contacts refuses reaches the user, Contacts still available."""
+    responses.patch(
+        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
+        json={"detail": "This contact is read-only."},
+        status=status,
+    )
+
+    response = api_client.patch(
+        reverse(
+            "address-book-contact",
+            kwargs={"contact_id": "11111111-1111-1111-1111-111111111111"},
+        ),
+        {"name": "Jean D."},
+        format="json",
+    )
+
+    assert response.status_code == status
+    assert response.json() == {"detail": "This contact is read-only."}
+
+
+@override_settings(**CHANNEL)
+@pytest.mark.parametrize("name", ["", "   "])
+def test_rename_contact_blank(api_client, name):
+    """A blank name never reaches Contacts."""
+    response = api_client.patch(
+        reverse(
+            "address-book-contact",
+            kwargs={"contact_id": "11111111-1111-1111-1111-111111111111"},
+        ),
+        {"name": name},
+        format="json",
     )
 
     assert response.status_code == 400

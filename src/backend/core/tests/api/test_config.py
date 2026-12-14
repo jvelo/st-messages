@@ -176,6 +176,28 @@ def test_api_config_frontend_settings():
     )
 
 
+@pytest.mark.parametrize(
+    ("base_url", "expected"),
+    [
+        ("http://contacts.test", "http://localhost:8970"),
+        # Contacts off: no link to it.
+        (None, None),
+    ],
+)
+def test_api_config_contacts_frontend_url(base_url, expected):
+    """The Contacts app is linked to only when Messages calls Contacts."""
+    with override_settings(
+        CONTACTS_BASE_URL=base_url,
+        CONTACTS_AUTH_MODE="channel",
+        CONTACTS_CHANNEL_ID="channel-id",
+        CONTACTS_CHANNEL_API_KEY="secret",
+        CONTACTS_FRONTEND_URL="http://localhost:8970",
+    ):
+        response = APIClient().get("/api/v1.0/config/")
+
+    assert response.json().get("CONTACTS_FRONTEND_URL") == expected
+
+
 @override_settings(MESSAGE_TRUSTED_LINK_DOMAINS=["gouv.fr", "*.example.com"])
 def test_api_config_trusted_link_domains():
     """The trusted-link-domains allowlist should be exposed to the frontend."""

@@ -87,7 +87,20 @@ class TestEntries:
             kind="individual",
             name="Jean Dupont",
             email="jean.dupont@brigny.example",
+            is_editable=True,
         )
+
+    @pytest.mark.parametrize(
+        "vendor",
+        [
+            {"numerique.gouv.fr:isOrg": True},
+            {"numerique.gouv.fr:source": "directory"},
+            {"numerique.gouv.fr:isCollected": True},
+        ],
+    )
+    def test_read_only_person(self, vendor):
+        """A person of the organization, synced, or collected is not renamed."""
+        assert not AddressBookEntry.from_card({**JEAN, **vendor}).is_editable
 
     def test_group(self):
         """A group comes with the number of its members."""
@@ -293,6 +306,103 @@ def test_add_contact_refused(client):
 
     assert error.value.status_code == 400
     assert error.value.detail == {"email": ["This is your own address."]}
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "email",
+    [
+        "jean.dupont@brigny.example",
+        # Any address of the card, in any case.
+        "Jean@Perso.Example",
+    ],
+)
+def test_find_contact(client, email):
+    """The card holding the address is the contact."""
+    responses.get(f"{API}/search/", json={"results": [JEAN]})
+
+    entry = client.find_contact(email)
+
+    assert entry.id == "11111111-1111-1111-1111-111111111111"
+    assert responses.calls[0].request.params == {
+        "q": email,
+        "kind": "individual",
+        "limit": "10",
+        "on_behalf_of": "agent@brigny.example",
+    }
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "results",
+    [
+        [],
+        # Found by the search, but holding a longer address.
+        [{**JEAN, "emails": {"e1": {"address": "xjean@perso.example"}}}],
+        # Collected by Contacts, not in the address book.
+        [{**JEAN, "numerique.gouv.fr:isCollected": True}],
+    ],
+)
+def test_find_no_contact(client, results):
+    """No card holding the very address: no contact."""
+    responses.get(f"{API}/search/", json={"results": results})
+
+    assert client.find_contact("jean@perso.example") is None
+
+
+@responses.activate
+def test_find_contact_past_a_collected_address(client):
+    """The contact comes after the collected address of the same person."""
+    responses.get(
+        f"{API}/search/",
+        json={
+            "results": [
+                {**JEAN, "numerique.gouv.fr:isCollected": True, "uid": "urn:uuid:x"},
+                JEAN,
+            ]
+        },
+    )
+
+    assert client.find_contact("jean@perso.example").id == JEAN["uid"][9:]
+
+
+@responses.activate
+def test_rename_contact(client):
+    """The new name goes to Contacts, which answers with the contact."""
+    responses.patch(
+        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
+        json={**JEAN, "name": {"full": "Jean D."}},
+    )
+
+    entry = client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
+
+    assert entry.name == "Jean D."
+    assert responses.calls[0].request.body == b'{"name": "Jean D."}'
+
+
+@responses.activate
+@pytest.mark.parametrize("status", [403, 404])
+def test_rename_contact_refused(client, status):
+    """A contact the user may not edit, or does not see: told to the user."""
+    responses.patch(
+        f"{API}/contacts/11111111-1111-1111-1111-111111111111/",
+        json={"detail": "This contact is read-only."},
+        status=status,
+    )
+
+    with pytest.raises(ContactsRequestError) as error:
+        client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
+
+    assert error.value.status_code == status
+
+
+@responses.activate
+def test_rename_contact_with_a_refused_channel(client):
+    """A refused channel makes Contacts unavailable, as for any call."""
+    responses.patch(f"{API}/contacts/11111111-1111-1111-1111-111111111111/", status=401)
+
+    with pytest.raises(ContactsUnavailableError):
+        client.rename_contact("11111111-1111-1111-1111-111111111111", "Jean D.")
 
 
 @pytest.mark.parametrize(

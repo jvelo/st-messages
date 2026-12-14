@@ -7,6 +7,47 @@
     },
     "paths": {
         "/api/v1.0/address-book/contacts/": {
+            "get": {
+                "operationId": "address_book_find_contact",
+                "description": "The contact of the address book of the user holding the address.\n\nAn address Contacts only collected from what the user did is not in\ntheir address book.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "email",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "The address",
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "third-party/contacts"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddressBookContactLookup"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Not an address"
+                    },
+                    "503": {
+                        "description": "Contacts is unavailable"
+                    }
+                }
+            },
             "post": {
                 "operationId": "address_book_add_contact",
                 "description": "Add the address to the personal contacts of the user, once.\n\nFrom any mailbox, the contact goes to the user who asks, not to the\nother people using the mailbox.",
@@ -56,6 +97,69 @@
                     },
                     "400": {
                         "description": "Contacts refuses this address"
+                    },
+                    "503": {
+                        "description": "Contacts is unavailable"
+                    }
+                }
+            }
+        },
+        "/api/v1.0/address-book/contacts/{contact_id}/": {
+            "patch": {
+                "operationId": "address_book_update_contact",
+                "description": "Give the contact another name, in Contacts.\n\nThe rules of Contacts apply: the user renames their own contacts,\nnot those of their organization nor those synced from a directory.",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "contact_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "third-party/contacts"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedAddressBookContactUpdateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PatchedAddressBookContactUpdateRequest"
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AddressBookEntry"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Contacts refuses this name"
+                    },
+                    "403": {
+                        "description": "The user may not edit this contact"
+                    },
+                    "404": {
+                        "description": "The user sees no such contact"
                     },
                     "503": {
                         "description": "Contacts is unavailable"
@@ -425,6 +529,11 @@
                                         "CONTACTS_ENABLED": {
                                             "type": "boolean",
                                             "description": "Whether recipients are also searched in Contacts",
+                                            "readOnly": true
+                                        },
+                                        "CONTACTS_FRONTEND_URL": {
+                                            "type": "string",
+                                            "description": "The Contacts app, where a contact opens at <url>/contacts/<id>",
                                             "readOnly": true
                                         },
                                         "SCHEMA_CUSTOM_ATTRIBUTES_USER": {
@@ -8251,6 +8360,25 @@
                     "email"
                 ]
             },
+            "AddressBookContactLookup": {
+                "type": "object",
+                "description": "The contact of the address book of the user for an address.",
+                "properties": {
+                    "contact": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEntry"
+                            }
+                        ],
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "None when the address is not in the address book"
+                    }
+                },
+                "required": [
+                    "contact"
+                ]
+            },
             "AddressBookEntry": {
                 "type": "object",
                 "description": "A person or a group of the address book of the user, kept by Contacts.",
@@ -8288,11 +8416,17 @@
                         "type": "boolean",
                         "readOnly": true,
                         "description": "Kept by the organization rather than by the user"
+                    },
+                    "is_editable": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "The user may rename this person from Messages"
                     }
                 },
                 "required": [
                     "email",
                     "id",
+                    "is_editable",
                     "is_organization",
                     "kind",
                     "members_count",
@@ -11489,6 +11623,17 @@
                     "mimetype",
                     "size"
                 ]
+            },
+            "PatchedAddressBookContactUpdateRequest": {
+                "type": "object",
+                "description": "A new name for a contact of the address book of the user.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 255
+                    }
+                }
             },
             "PatchedChannelRequest": {
                 "type": "object",

@@ -113,6 +113,18 @@ CONFIG_ENTRIES = (
         },
         getter=is_contacts_enabled,
     ),
+    ConfigEntry(
+        "CONTACTS_FRONTEND_URL",
+        {
+            "type": "string",
+            "description": "The Contacts app, where a contact opens at "
+            "<url>/contacts/<id>",
+        },
+        getter=lambda: (
+            settings.CONTACTS_FRONTEND_URL or None if is_contacts_enabled() else None
+        ),
+        required=False,
+    ),
     ConfigEntry("SCHEMA_CUSTOM_ATTRIBUTES_USER", {"type": "object"}),
     ConfigEntry("SCHEMA_CUSTOM_ATTRIBUTES_MAILDOMAIN", {"type": "object"}),
     ConfigEntry(

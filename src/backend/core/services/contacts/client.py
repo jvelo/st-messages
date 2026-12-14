@@ -15,6 +15,8 @@ from django.core.cache import cache
 import requests
 from lasuite.oidc_login.middleware import RefreshOIDCAccessToken
 
+from core.mda.addresses import normalize_address
+
 logger = logging.getLogger(__name__)
 
 API_PATH = "/external_api/v1.0"
@@ -30,6 +32,11 @@ FAILURES_CACHE_KEY = "contacts:failures"
 FAILURES_WINDOW = 30
 FAILURES_THRESHOLD = 5
 UNAVAILABLE_CACHE_KEY = "contacts:unavailable"
+# The token or the channel is refused, or the user calls too often.
+REFUSALS = (401, 403, 429)
+# Cards searched for the one holding an address: the address itself ranks
+# them first, but other cards can hold it in a longer one.
+LOOKUP_LIMIT = 10
 
 
 class ContactsUnavailableError(Exception):
@@ -54,6 +61,20 @@ def _vendor_property(card, name):
     return None
 
 
+def _is_collected(card):
+    """Whether *card* is an address Contacts collected, not a contact."""
+    return bool(_vendor_property(card, "isCollected"))
+
+
+def _card_emails(card):
+    """Every address of *card*."""
+    return [
+        entry["address"]
+        for entry in (card.get("emails") or {}).values()
+        if isinstance(entry, dict) and entry.get("address")
+    ]
+
+
 def _preferred_email(card):
     """The address a card prefers (lowest ``pref``), else its first one."""
     emails = [
@@ -76,6 +97,10 @@ class AddressBookEntry:
     email: str | None
     members_count: int | None = None
     is_organization: bool = False
+    # Whether the user may rename it from Messages: a contact of their own,
+    # neither synced from a directory nor collected. Contacts also lets the
+    # administrators of an organization edit its contacts, from Contacts.
+    is_editable: bool = False
 
     @classmethod
     def from_card(cls, card):
@@ -86,13 +111,21 @@ class AddressBookEntry:
         uid = card["uid"]
         if uid.lower().startswith(UID_PREFIX):
             uid = uid[len(UID_PREFIX) :]
+        is_organization = bool(_vendor_property(card, "isOrg"))
+        # An address Contacts collected from what the user did ("other
+        # contacts"): suggested, but not in their address book.
+        is_collected = _is_collected(card)
         return cls(
             id=uid,
             kind=kind,
             name=(card.get("name") or {}).get("full") or "",
             email=_preferred_email(card),
             members_count=_vendor_property(card, "membersCount"),
-            is_organization=bool(_vendor_property(card, "isOrg")),
+            is_organization=is_organization,
+            is_editable=kind == INDIVIDUAL
+            and not is_organization
+            and not is_collected
+            and not _vendor_property(card, "source"),
         )
 
 
@@ -196,10 +229,14 @@ class ContactsClient:
                 timeout=settings.CONTACTS_UNAVAILABLE_COOLDOWN,
             )
 
-    def _request(self, method, path, operation, *, params=None, json=None):
+    def _request(
+        self, method, path, operation, *, params=None, json=None, refusals=REFUSALS
+    ):
         """Call Contacts, the token renewed once if refused.
 
-        Returns the status code and the decoded answer.
+        Returns the status code and the decoded answer. A status of
+        *refusals* makes Contacts unavailable to the user; another error
+        status is relayed (``ContactsRequestError``).
         """
         if cache.get(UNAVAILABLE_CACHE_KEY):
             raise ContactsUnavailableError("Contacts failed recently")
@@ -224,7 +261,7 @@ class ContactsClient:
         if response.status_code >= 500:
             self._record_failure(operation, f"HTTP {response.status_code}")
             raise ContactsUnavailableError("Contacts is failing")
-        if response.status_code in (401, 403, 429):
+        if response.status_code in refusals:
             # This user's token or the channel is refused, or the user calls
             # too often: Contacts is not down for everyone.
             logger.warning(
@@ -309,6 +346,50 @@ class ContactsClient:
         )
         with self._reading("add contact"):
             return AddressBookEntry.from_card(card), status == 201
+
+    def find_contact(self, email):
+        """The contact of the user's address book holding *email*, or None.
+
+        Contacts looks up no address: its search finds the address, and the
+        first card holding it exactly is kept. An address Contacts collected
+        is not in the address book: adding it makes it a contact.
+        """
+        address = normalize_address(email)
+        _status, data = self._request(
+            "GET",
+            "/search/",
+            "contact lookup",
+            params={"q": email, "kind": INDIVIDUAL, "limit": LOOKUP_LIMIT},
+        )
+        with self._reading("contact lookup"):
+            for card in data["results"]:
+                if card.get("kind") != INDIVIDUAL or _is_collected(card):
+                    continue
+                if any(
+                    normalize_address(other) == address for other in _card_emails(card)
+                ):
+                    return AddressBookEntry.from_card(card)
+        return None
+
+    def rename_contact(self, contact_id, name):
+        """Give a contact of the user's address book another name.
+
+        Contacts refuses (``ContactsRequestError``) a contact the user may
+        not edit (403) or does not see (404).
+        """
+        _status, card = self._request(
+            "PATCH",
+            f"/contacts/{contact_id}/",
+            "rename contact",
+            json={"name": name},
+            # 403: the user may not edit this contact, Contacts still works.
+            refusals=(401, 429),
+        )
+        with self._reading("rename contact"):
+            entry = AddressBookEntry.from_card(card)
+            if entry is None:
+                raise TypeError("Not the card of a contact")
+            return entry
 
 
 def is_contacts_enabled():

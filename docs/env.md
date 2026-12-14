@@ -712,6 +712,7 @@ and an "Add to contacts" button on addresses. See [contacts.md](contacts.md).
 | `CONTACTS_AUTH_MODE` | `token` | `token`: Messages calls Contacts as the user, with the access token of their session (needs `OIDC_STORE_ACCESS_TOKEN`, and `OIDC_STORE_REFRESH_TOKEN` past the first token). `channel`: Messages calls Contacts with a channel, on behalf of the user (by email). Any other value is rejected at startup. | Optional |
 | `CONTACTS_CHANNEL_ID` | None | Id of the Contacts channel, in `channel` mode | Optional |
 | `CONTACTS_CHANNEL_API_KEY` | None | API key of the Contacts channel, in `channel` mode. Supports `_FILE`. | Optional |
+| `CONTACTS_FRONTEND_URL` | None | URL of the Contacts app, where the user opens the full card of a contact (`<url>/contacts/<id>`). Without it, no link to Contacts is shown. Can differ from `CONTACTS_BASE_URL`, which the backend calls. | Optional |
 | `CONTACTS_TIMEOUT` | `2.0` | Timeout in seconds of a call to Contacts. The recipient field waits for it while the user types. | Optional |
 | `CONTACTS_UNAVAILABLE_COOLDOWN` | `30` | Seconds during which Contacts is no longer called once it keeps failing (timeouts, errors). The mailbox's own suggestions still show. | Optional |
 

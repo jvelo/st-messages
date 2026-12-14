@@ -1650,6 +1650,12 @@ class Base(Configuration):
     CONTACTS_CHANNEL_API_KEY = SecretFileValue(
         None, environ_name="CONTACTS_CHANNEL_API_KEY", environ_prefix=None
     )
+    # The Contacts app, where the user opens the full card of a contact
+    # (<url>/contacts/<id>). Can differ from CONTACTS_BASE_URL, which
+    # Messages' backend calls.
+    CONTACTS_FRONTEND_URL = values.Value(
+        None, environ_name="CONTACTS_FRONTEND_URL", environ_prefix=None
+    )
     # Short: the recipient field waits for it while the user types.
     CONTACTS_TIMEOUT = values.FloatValue(
         2.0, environ_name="CONTACTS_TIMEOUT", environ_prefix=None

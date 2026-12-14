@@ -7,6 +7,7 @@ from rest_framework.routers import DefaultRouter
 
 from core.api.viewsets.address_book import (
     AddressBookContactsView,
+    AddressBookContactView,
     AddressBookGroupMembersView,
     AddressBookSearchView,
 )
@@ -289,6 +290,11 @@ urlpatterns = [
         f"api/{settings.API_VERSION}/address-book/contacts/",
         AddressBookContactsView.as_view(),
         name="address-book-contacts",
+    ),
+    path(
+        f"api/{settings.API_VERSION}/address-book/contacts/<uuid:contact_id>/",
+        AddressBookContactView.as_view(),
+        name="address-book-contact",
     ),
     path(
         f"api/{settings.API_VERSION}/draft/",

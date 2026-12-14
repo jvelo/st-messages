@@ -6,6 +6,7 @@ a message, the mailbox's own suggestions are still there.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import permissions, status
@@ -13,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.api import serializers
+from core.mda.addresses import AddrSpecValidator
 from core.services.contacts import (
     ContactsRequestError,
     ContactsUnavailableError,
@@ -107,9 +109,43 @@ class AddressBookGroupMembersView(APIView):
 
 
 class AddressBookContactsView(APIView):
-    """Add a person to the address book of the user."""
+    """Find or add a person in the address book of the user."""
 
     permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        operation_id="address_book_find_contact",
+        tags=["third-party/contacts"],
+        parameters=[
+            OpenApiParameter("email", str, required=True, description="The address"),
+        ],
+        responses={
+            200: serializers.AddressBookContactLookupSerializer,
+            400: OpenApiResponse(description="Not an address"),
+            503: UNAVAILABLE_RESPONSE,
+        },
+    )
+    def get(self, request):
+        """The contact of the address book of the user holding the address.
+
+        An address Contacts only collected from what the user did is not in
+        their address book.
+        """
+        email = request.query_params.get("email", "").strip()
+        try:
+            AddrSpecValidator()(email)
+        except DjangoValidationError:
+            return Response(
+                {"email": ["Enter a valid email address."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return _relay(
+            lambda: Response(
+                serializers.AddressBookContactLookupSerializer(
+                    {"contact": get_contacts_client(request).find_contact(email)}
+                ).data
+            )
+        )
 
     @extend_schema(
         operation_id="address_book_add_contact",
@@ -144,3 +180,39 @@ class AddressBookContactsView(APIView):
             )
 
         return _relay(add)
+
+
+class AddressBookContactView(APIView):
+    """Rename a person of the address book of the user."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(
+        operation_id="address_book_update_contact",
+        tags=["third-party/contacts"],
+        request=serializers.AddressBookContactUpdateSerializer,
+        responses={
+            200: serializers.AddressBookEntrySerializer,
+            400: OpenApiResponse(description="Contacts refuses this name"),
+            403: OpenApiResponse(description="The user may not edit this contact"),
+            404: OpenApiResponse(description="The user sees no such contact"),
+            503: UNAVAILABLE_RESPONSE,
+        },
+    )
+    def patch(self, request, contact_id):
+        """Give the contact another name, in Contacts.
+
+        The rules of Contacts apply: the user renames their own contacts,
+        not those of their organization nor those synced from a directory.
+        """
+        body = serializers.AddressBookContactUpdateSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        return _relay(
+            lambda: Response(
+                serializers.AddressBookEntrySerializer(
+                    get_contacts_client(request).rename_contact(
+                        contact_id, body.validated_data["name"]
+                    )
+                ).data
+            )
+        )
