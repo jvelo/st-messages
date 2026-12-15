@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 type ChipProps = HTMLAttributes<HTMLDivElement> & {
     ref?: Ref<HTMLDivElement>;
     label: string;
+    // Shown instead of the label, which then goes to the tooltip.
+    name?: string;
     onRemove: () => void;
     // Short warning attached to this value. Rendered as an icon in the chip
     // and read out to assistive technologies; the tooltip shown while the
@@ -18,16 +20,17 @@ type ChipProps = HTMLAttributes<HTMLDivElement> & {
 }
 
 /** A row of the chip grid (see useChipList), of a single cell. */
-export const Chip = ({ label, onRemove, warning, className, "aria-describedby": describedBy, ...props }: ChipProps) => {
+export const Chip = ({ label, name, onRemove, warning, className, "aria-describedby": describedBy, ...props }: ChipProps) => {
     const { t } = useTranslation();
     const warningId = useId();
+    const shown = name || label;
 
     const chip = (
         <div
             className={clsx("c__combobox__chip", { "c__combobox__chip--warning": warning }, className)}
             // Named after its value alone: the warning and how to remove it
             // come as its description.
-            aria-label={label}
+            aria-label={name ? `${name} <${label}>` : label}
             aria-describedby={clsx(warning && warningId, describedBy) || undefined}
             {...props}
         >
@@ -37,7 +40,7 @@ export const Chip = ({ label, onRemove, warning, className, "aria-describedby": 
                         <Icon name="warning" type={IconType.OUTLINED} />
                     </span>
                 )}
-                <span className="c__combobox__chip__label">{label}</span>
+                <span className="c__combobox__chip__label" title={name ? label : undefined}>{shown}</span>
                 <Button
                     className="c__combobox__chip__clear"
                     onClick={(e) => {
@@ -51,7 +54,7 @@ export const Chip = ({ label, onRemove, warning, className, "aria-describedby": 
                     // Backspace: the field stays a single tab stop.
                     tabIndex={-1}
                     icon={<Icon name="close" />}
-                    aria-label={t("Remove {{value}}", { value: label })}
+                    aria-label={t("Remove {{value}}", { value: shown })}
                 />
             </div>
         </div>

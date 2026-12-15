@@ -51,6 +51,12 @@ export type ComboBoxProps =  {
      */
     getItemWarning?: (value: string) => string | undefined,
     /**
+     * Name shown on the chip of a value instead of the value, such as the
+     * name of a recipient. The value stays in the tooltip of the chip, and is
+     * what is copied, dragged and submitted. Return nothing to show the value.
+     */
+    getValueName?: (value: string) => string | undefined,
+    /**
      * Action offered on a menu option: a button for a mouse, a shortcut for
      * the keyboard, a context menu opened by a long press for a finger (see
      * `useOptionActions`). The focus goes back to the input once it resolves,
@@ -105,7 +111,7 @@ export const ComboBox = (props: ComboBoxProps) => {
     const wrapperRef = useRef<HTMLDivElement>(null);
     // `className` is merged into the root classes below instead of being
     // spread, otherwise a caller-provided value would replace `c__combobox`.
-    const { valueTransformer, splitValues = splitOnSeparators, getItemWarning, getOptionAction, fallbackSection, loadingMessage, onOptionPick, dragGroup, className, variant = "floating", actions, ...fieldProps } = props;
+    const { valueTransformer, splitValues = splitOnSeparators, getItemWarning, getValueName, getOptionAction, fallbackSection, loadingMessage, onOptionPick, dragGroup, className, variant = "floating", actions, ...fieldProps } = props;
     const fallbackSectionTitleId = useId();
     const removeHintId = useId();
     const valueRowRef = useRef<HTMLDivElement>(null);
@@ -377,6 +383,7 @@ export const ComboBox = (props: ComboBoxProps) => {
                                 [CHIP_DRAGGING_CLASS]: chipDrag.draggedValues.includes(value),
                             })}
                             label={value}
+                            name={getValueName?.(value)}
                             warning={getItemWarning?.(value)}
                             onRemove={() => chipList.remove([value])}
                         />

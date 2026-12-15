@@ -196,6 +196,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
             recipientNamesRef.current.set(MailHelper.addressKey(email), name);
         });
     };
+    const getRecipientName = (email: string) => recipientNamesRef.current.get(MailHelper.addressKey(email));
     const getRecipientNames = (recipients: string[]): Record<string, string> =>
         Object.fromEntries(recipients.flatMap((email) => {
             const name = recipientNamesRef.current.get(MailHelper.addressKey(email));
@@ -1355,6 +1356,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                         warning={getRecipientWarnings(currentToRecipients).length > 0}
                         getItemWarning={getRecipientChipWarning}
                         onRecipientsNamed={rememberRecipientNames}
+                        getValueName={getRecipientName}
                         getRecipients={getAllRecipients}
                         disabled={!canWriteMessages}
                         actions={
@@ -1382,6 +1384,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             warning={getRecipientWarnings(currentCcRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
                             onRecipientsNamed={rememberRecipientNames}
+                            getValueName={getRecipientName}
                             getRecipients={getAllRecipients}
                             disabled={!canWriteMessages}
                             fullWidth
@@ -1404,6 +1407,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
                             warning={getRecipientWarnings(currentBccRecipients).length > 0}
                             getItemWarning={getRecipientChipWarning}
                             onRecipientsNamed={rememberRecipientNames}
+                            getValueName={getRecipientName}
                             getRecipients={getAllRecipients}
                             disabled={!canWriteMessages}
                             fullWidth

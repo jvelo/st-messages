@@ -106,12 +106,13 @@ const WARNING = "Accented characters before the @: delivery is not guaranteed.";
 
 type RenderOptions = {
     getItemWarning?: (value: string) => string | undefined;
+    getValueName?: (value: string) => string | undefined;
     className?: string;
     variant?: "floating" | "inline";
     actions?: React.ReactNode;
 };
 
-const render = async ({ getItemWarning, className, variant, actions }: RenderOptions = {}) => {
+const render = async ({ getItemWarning, getValueName, className, variant, actions }: RenderOptions = {}) => {
     const container = document.createElement("div");
     document.body.appendChild(container);
     await act(async () => {
@@ -123,6 +124,7 @@ const render = async ({ getItemWarning, className, variant, actions }: RenderOpt
                     options={[]}
                     value={["josé@example.com", "john@example.com"]}
                     getItemWarning={getItemWarning}
+                    getValueName={getValueName}
                     className={className}
                     variant={variant}
                     actions={actions}
@@ -148,6 +150,18 @@ describe("ComboBox chip warnings", () => {
         const marker = chips[0].querySelector('[role="img"]');
         expect(marker?.getAttribute("aria-label")).toBe(WARNING);
         expect(chips[1].querySelector('[role="img"]')).toBeNull();
+    });
+
+    it("shows the name of a value, the value in its tooltip", async () => {
+        const container = await render({ getValueName: (value) => (value.startsWith("john") ? "John Doe" : undefined) });
+
+        const chips = Array.from(container.querySelectorAll(".c__combobox__chip"));
+        const labels = chips.map((chip) => chip.querySelector(".c__combobox__chip__label"));
+        expect(labels[0]?.textContent).toBe("josé@example.com");
+        expect(labels[0]?.getAttribute("title")).toBeNull();
+        expect(labels[1]?.textContent).toBe("John Doe");
+        expect(labels[1]?.getAttribute("title")).toBe("john@example.com");
+        expect(chips[1].getAttribute("aria-label")).toBe("John Doe <john@example.com>");
     });
 
     it("keeps its root classes when given a className", async () => {
