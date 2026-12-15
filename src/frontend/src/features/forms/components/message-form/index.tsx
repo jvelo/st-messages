@@ -196,23 +196,7 @@ export const MessageForm = forwardRef<MessageFormHandle, MessageFormProps>(({
             recipientNamesRef.current.set(MailHelper.addressKey(email), name);
         });
     };
-    // Names the draft or the replied message already gives, by address key:
-    // the chips show them for recipients not picked from a suggestion.
-    const knownNames = useMemo(() => {
-        const names = new Map<string, string>();
-        const messages = [parentMessage, draft].filter((message): message is Message => !!message);
-        messages.forEach((message) => {
-            [message.sender, ...[...message.to, ...message.cc, ...message.bcc].map(({ contact }) => contact)]
-                .forEach(({ email, name }) => {
-                    if (!MailHelper.isNameMadeUp(name, email)) names.set(MailHelper.addressKey(email), name!);
-                });
-        });
-        return names;
-    }, [draft, parentMessage]);
-    const getRecipientName = (email: string) => {
-        const key = MailHelper.addressKey(email);
-        return recipientNamesRef.current.get(key) ?? knownNames.get(key);
-    };
+    const getRecipientName = (email: string) => recipientNamesRef.current.get(MailHelper.addressKey(email));
     const getRecipientNames = (recipients: string[]): Record<string, string> =>
         Object.fromEntries(recipients.flatMap((email) => {
             const name = recipientNamesRef.current.get(MailHelper.addressKey(email));
