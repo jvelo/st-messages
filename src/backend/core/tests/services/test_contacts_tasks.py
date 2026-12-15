@@ -86,6 +86,23 @@ def test_people_written_to_in_the_open(mailbox, user):
     ]
 
 
+def test_people_with_a_name_made_of_their_address(mailbox, user):
+    """A name made of the address is not sent: Contacts would show it as a name."""
+    message = sent_message(
+        mailbox,
+        user,
+        [
+            ("jean.dupont@perso.example", "jean.dupont", TO),
+            ("ana@brigny.example", "ANA@brigny.example", CC),
+        ],
+    )
+
+    assert sent_message_people(message) == [
+        ("jean.dupont@perso.example", ""),
+        ("ana@brigny.example", ""),
+    ]
+
+
 def test_people_left_out(mailbox, user):
     """An address Contacts would refuse is left out, the others kept."""
     message = sent_message(
@@ -93,7 +110,7 @@ def test_people_left_out(mailbox, user):
         user,
         [
             ("unicode@perso.example", "", TO),
-            ("jean@perso.example", "Jean", TO),
+            ("jean@perso.example", "Jean Dupont", TO),
         ],
     )
     # As Messages may hold it: the non-ASCII local part of an SMTPUTF8
@@ -103,7 +120,7 @@ def test_people_left_out(mailbox, user):
         email="jéan@perso.example"
     )
 
-    assert sent_message_people(message) == [("jean@perso.example", "Jean")]
+    assert sent_message_people(message) == [("jean@perso.example", "Jean Dupont")]
 
 
 @responses.activate

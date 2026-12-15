@@ -28,9 +28,9 @@ def sent_message_people(message):
 
     Those in To and Cc, whom the user chose to write to in the open; never
     those in Bcc, nor the mailbox the message was sent from. Each address
-    once, under the name the mailbox knows it by, if any. An address
-    Contacts would refuse is left out, so that it does not refuse the
-    others with it.
+    once, under the name the mailbox knows it by, if any. A name made of the
+    address says nothing more: it is not sent. An address Contacts would
+    refuse is left out, so that it does not refuse the others with it.
     """
     sender = normalize_address(message.sender.email)
     people = {}
@@ -53,7 +53,10 @@ def sent_message_people(message):
             validate_email(email)
         except ValidationError:
             continue
-        people[key] = (email, recipient.correspondent.name or "")
+        name = recipient.correspondent.name or ""
+        if models.Correspondent.is_name_made_up(name, email):
+            name = ""
+        people[key] = (email, name)
     return list(people.values())[:MAX_REPORTED_PEOPLE]
 
 
