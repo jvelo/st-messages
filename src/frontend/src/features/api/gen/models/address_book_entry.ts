@@ -6,15 +6,19 @@
  * OpenAPI spec version: 1.0.0 (v1.0)
  */
 import type { AddressBookEntryKindEnum } from "./address_book_entry_kind_enum";
+import type { AddressBookEntryScopeEnum } from "./address_book_entry_scope_enum";
 
 /**
- * A person or a group of the address book of the user, kept by Contacts.
+ * A person, an organization or a group of the address book of the user.
+
+Contacts keeps the address book.
  */
 export type AddressBookEntry = {
   readonly id: string;
-  /** A person or a group
+  /** A person, an organization or a group
 
 * `individual` - individual
+* `org` - org
 * `group` - group */
   readonly kind: AddressBookEntryKindEnum;
   readonly name: string;
@@ -30,6 +34,9 @@ export type AddressBookEntry = {
    * @nullable
    */
   readonly members_count: number | null;
-  /** Kept by the organization rather than by the user */
-  readonly is_organization: boolean;
+  /** personal: kept by the user. organization: kept by the organization.
+
+* `personal` - personal
+* `organization` - organization */
+  readonly scope: AddressBookEntryScopeEnum;
 };

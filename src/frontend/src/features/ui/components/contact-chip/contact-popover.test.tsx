@@ -30,7 +30,7 @@ const JEAN_CONTACT: AddressBookEntry = {
     email: JEAN.email,
     emails: [JEAN.email],
     members_count: null,
-    is_organization: false,
+    scope: "personal",
 };
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), {
@@ -240,8 +240,8 @@ describe("ContactPopover, the address book of the user", () => {
         expect(shownName()).toBe(JEAN.name);
     });
 
-    it.each([false, true])("tells a contact it holds as soon as the popover opens (of the organization: %s)", async (isOrganization) => {
-        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, is_organization: isOrganization } });
+    it.each(["personal", "organization"] as const)("tells a contact it holds as soon as the popover opens (%s)", async (scope) => {
+        answerLookup = async () => json(200, { contact: { ...JEAN_CONTACT, scope } });
         await renderChip(JEAN);
 
         expect(actionButton("Add to contacts")).toBeNull();

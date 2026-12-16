@@ -150,7 +150,7 @@
         "/api/v1.0/address-book/search/": {
             "get": {
                 "operationId": "address_book_search",
-                "description": "People and groups of the user matching ``q``, best first.",
+                "description": "People, organizations and groups of the user matching ``q``, best first.",
                 "parameters": [
                     {
                         "in": "query",
@@ -8318,7 +8318,7 @@
             },
             "AddressBookEntry": {
                 "type": "object",
-                "description": "A person or a group of the address book of the user, kept by Contacts.",
+                "description": "A person, an organization or a group of the address book of the user.\n\nContacts keeps the address book.",
                 "properties": {
                     "id": {
                         "type": "string",
@@ -8331,7 +8331,7 @@
                             }
                         ],
                         "readOnly": true,
-                        "description": "A person or a group\n\n* `individual` - individual\n* `group` - group"
+                        "description": "A person, an organization or a group\n\n* `individual` - individual\n* `org` - org\n* `group` - group"
                     },
                     "name": {
                         "type": "string",
@@ -8357,29 +8357,42 @@
                         "nullable": true,
                         "description": "For a group, the members the user sees"
                     },
-                    "is_organization": {
-                        "type": "boolean",
+                    "scope": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AddressBookEntryScopeEnum"
+                            }
+                        ],
                         "readOnly": true,
-                        "description": "Kept by the organization rather than by the user"
+                        "description": "personal: kept by the user. organization: kept by the organization.\n\n* `personal` - personal\n* `organization` - organization"
                     }
                 },
                 "required": [
                     "email",
                     "emails",
                     "id",
-                    "is_organization",
                     "kind",
                     "members_count",
-                    "name"
+                    "name",
+                    "scope"
                 ]
             },
             "AddressBookEntryKindEnum": {
                 "enum": [
                     "individual",
+                    "org",
                     "group"
                 ],
                 "type": "string",
-                "description": "* `individual` - individual\n* `group` - group"
+                "description": "* `individual` - individual\n* `org` - org\n* `group` - group"
+            },
+            "AddressBookEntryScopeEnum": {
+                "enum": [
+                    "personal",
+                    "organization"
+                ],
+                "type": "string",
+                "description": "* `personal` - personal\n* `organization` - organization"
             },
             "AddressBookGroupMembers": {
                 "type": "object",

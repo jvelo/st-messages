@@ -11,6 +11,7 @@ export * from "./address_book_contact_lookup";
 export * from "./address_book_contact_lookup_contact";
 export * from "./address_book_entry";
 export * from "./address_book_entry_kind_enum";
+export * from "./address_book_entry_scope_enum";
 export * from "./address_book_find_contact_params";
 export * from "./address_book_group_members";
 export * from "./address_book_search_params";

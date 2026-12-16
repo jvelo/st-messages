@@ -578,4 +578,5 @@ class AddressBookEntryKindChoices(models.TextChoices):
     """Kinds of the entries of an address book, as JSContact names them."""
 
     INDIVIDUAL = "individual", "individual"
+    ORG = "org", "org"
     GROUP = "group", "group"

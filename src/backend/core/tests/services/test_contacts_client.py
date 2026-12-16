@@ -39,14 +39,22 @@ JEAN = {
         "e1": {"address": "jean@perso.example"},
         "e2": {"address": "jean.dupont@brigny.example", "pref": 1},
     },
-    "numerique.gouv.fr:isOrg": False,
+    "numerique.gouv.fr:scope": "personal",
+}
+MAIRIE = {
+    "@type": "Card",
+    "uid": "urn:uuid:33333333-3333-3333-3333-333333333333",
+    "kind": "org",
+    "name": {"full": "Mairie de Brigny"},
+    "emails": {"e1": {"address": "mairie@brigny.example"}},
+    "numerique.gouv.fr:scope": "organization",
 }
 SERVICES = {
     "@type": "Card",
     "uid": "urn:uuid:22222222-2222-2222-2222-222222222222",
     "kind": "group",
     "name": {"full": "Services techniques"},
-    "numerique.gouv.fr:isOrg": True,
+    "numerique.gouv.fr:scope": "organization",
     "numerique.gouv.fr:membersCount": 8,
 }
 
@@ -135,7 +143,18 @@ class TestEntries:
         assert entry.email is None
         assert entry.emails == ()
         assert entry.members_count == 8
-        assert entry.is_organization
+        assert entry.scope == "organization"
+
+    def test_organization(self):
+        """An organization comes with its address, as a person."""
+        assert AddressBookEntry.from_card(MAIRIE) == AddressBookEntry(
+            id="33333333-3333-3333-3333-333333333333",
+            kind="org",
+            name="Mairie de Brigny",
+            email="mairie@brigny.example",
+            scope="organization",
+            emails=("mairie@brigny.example",),
+        )
 
     def test_first_address_without_preference(self):
         """Without a preferred address, the first one."""
@@ -157,18 +176,21 @@ class TestEntries:
 @responses.activate
 def test_search_through_channel(client):
     """The channel names Messages, the query names the user."""
-    responses.get(f"{API}/search/", json={"results": [JEAN, SERVICES, {"kind": "org"}]})
+    responses.get(
+        f"{API}/search/",
+        json={"results": [JEAN, MAIRIE, SERVICES, {"kind": "location"}]},
+    )
 
     entries = client.search("dup", limit=7)
 
-    assert [entry.kind for entry in entries] == ["individual", "group"]
+    assert [entry.kind for entry in entries] == ["individual", "org", "group"]
     sent = responses.calls[0].request
     assert sent.headers["X-Channel-Id"] == "channel-id"
     assert sent.headers["X-API-Key"] == "secret"
     assert "Authorization" not in sent.headers
     assert sent.params == {
         "q": "dup",
-        "kind": "individual,group",
+        "kind": "individual,org,group",
         "limit": "7",
         "on_behalf_of": "agent@brigny.example",
     }
@@ -358,7 +380,7 @@ def test_find_contact(client, email):
     assert entry.id == "11111111-1111-1111-1111-111111111111"
     assert responses.calls[0].request.params == {
         "q": email,
-        "kind": "individual",
+        "kind": "individual,org",
         "limit": "10",
         "on_behalf_of": "agent@brigny.example",
     }
@@ -380,6 +402,14 @@ def test_find_no_contact(client, results):
     responses.get(f"{API}/search/", json={"results": results})
 
     assert client.find_contact("jean@perso.example") is None
+
+
+@responses.activate
+def test_find_an_organization(client):
+    """An organization holding the address is the contact."""
+    responses.get(f"{API}/search/", json={"results": [MAIRIE]})
+
+    assert client.find_contact("mairie@brigny.example").kind == "org"
 
 
 @responses.activate

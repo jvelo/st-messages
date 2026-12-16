@@ -28,7 +28,7 @@ SERVICES = {
     "kind": "group",
     "name": {"full": "Services techniques"},
     "numerique.gouv.fr:membersCount": 2,
-    "numerique.gouv.fr:isOrg": True,
+    "numerique.gouv.fr:scope": "organization",
 }
 CHANNEL = {
     "CONTACTS_BASE_URL": "http://contacts.test",
@@ -71,7 +71,7 @@ def test_search(api_client):
             "email": "jean.dupont@brigny.example",
             "emails": ["jean.dupont@brigny.example"],
             "members_count": None,
-            "is_organization": False,
+            "scope": "personal",
         },
         {
             "id": GROUP_ID,
@@ -80,7 +80,7 @@ def test_search(api_client):
             "email": None,
             "emails": [],
             "members_count": 2,
-            "is_organization": True,
+            "scope": "organization",
         },
     ]
     assert responses.calls[0].request.params["q"] == "dup"

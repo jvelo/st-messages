@@ -9,7 +9,7 @@ import {
 import { useConfig } from "@/features/providers/config";
 import { useDebounceCallback } from "@/hooks/use-debounce-callback";
 import { StringHelper } from "@/features/utils/string-helper";
-import { isAddressBookPerson } from "./use-group-members-pick";
+import { isAddressBookAddressee } from "./use-group-members-pick";
 
 // The address book is searched by Contacts, through the server: once the
 // user pauses, and from two characters on, as a single one matches nearly
@@ -22,7 +22,7 @@ export const ADDRESS_BOOK_WAIT_DELAY = 400;
 const ADDRESS_BOOK_SEARCH_LIMIT = 6;
 const ADDRESS_BOOK_STALE_TIME = 60 * 1000;
 
-const isWritable = (entry: AddressBookEntry) => entry.kind === "group" || isAddressBookPerson(entry);
+const isWritable = (entry: AddressBookEntry) => entry.kind === "group" || isAddressBookAddressee(entry);
 
 export type AddressBookSuggestions = {
     /** What is typed, trimmed. */

@@ -83,8 +83,9 @@ const person = (email: string, name: string, emails = email ? [email] : []): Add
     email,
     emails,
     members_count: null,
-    is_organization: false,
+    scope: "personal",
 });
+const organization = (email: string, name: string): AddressBookEntry => ({ ...person(email, name), kind: "org" });
 /** What the address book of the user holds, whatever is searched. */
 let answerAddressBook = async (): Promise<Response> => json(200, []);
 /** Holds the next searches of the address book until released with what it holds. */
@@ -466,6 +467,16 @@ describe("RhfContactComboBox", () => {
             ]);
         });
 
+        it("suggests an organization as a person", async () => {
+            answerAddressBook = async () => json(200, [organization("mairie@example.net", "Mairie de Brigny")]);
+            const { input } = await renderField([]);
+
+            await typeInto(input, "mairie");
+            await pause();
+
+            expect(suggestedEmails()).toEqual([expect.stringContaining("mairie@example.net")]);
+        });
+
         it("lists first those whose name or address starts with what is typed", async () => {
             answerAddressBook = async () => json(200, [person("ajean@example.net", "Anne Jean")]);
             const { input } = await renderField([contact(BOB, { name: "Jean Bob" })]);
@@ -628,7 +639,7 @@ describe("RhfContactComboBox", () => {
                 email: null,
                 emails: [],
                 members_count: 4,
-                is_organization: true,
+                scope: "organization",
             };
             const MARIE: AddressBookEntry = { ...person("", "Marie Curie"), email: null };
             const fieldRecipients = () => Array.from(
@@ -691,6 +702,23 @@ describe("RhfContactComboBox", () => {
                 await settle();
 
                 expect(fieldRecipients()).toEqual([JEAN]);
+                expect(addToast).not.toHaveBeenCalled();
+            });
+
+            it("adds an organization among its members", async () => {
+                answerGroupMembers = async () => json(200, {
+                    group: SERVICES,
+                    count: 2,
+                    members: [person(JEAN, "Jean Dupont"), organization(BOB, "Mairie de Brigny")],
+                });
+                const { input } = await renderField([]);
+
+                await typeInto(input, "serv");
+                await pause();
+                await pressKey(input, { key: "Enter" });
+                await settle();
+
+                expect(fieldRecipients()).toEqual([JEAN, BOB]);
                 expect(addToast).not.toHaveBeenCalled();
             });
 

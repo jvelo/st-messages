@@ -587,7 +587,7 @@ export function useAddressBookGroupMembers<
 }
 
 /**
- * People and groups of the user matching ``q``, best first.
+ * People, organizations and groups of the user matching ``q``, best first.
  */
 export type addressBookSearchResponse200 = {
   data: AddressBookEntry[];
