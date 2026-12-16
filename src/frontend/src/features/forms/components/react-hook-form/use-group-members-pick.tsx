@@ -4,11 +4,11 @@ import MailHelper from "@/features/utils/mail-helper";
 import { useFormContext } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 
-/** A person of the address book that can be written to. */
-export type AddressBookPerson = AddressBookEntry & { email: string };
+/** A person or an organization of the address book that can be written to. */
+export type AddressBookAddressee = AddressBookEntry & { email: string };
 
-export const isAddressBookPerson = (entry: AddressBookEntry): entry is AddressBookPerson =>
-    entry.kind === "individual" && !!entry.email;
+export const isAddressBookAddressee = (entry: AddressBookEntry): entry is AddressBookAddressee =>
+    entry.kind !== "group" && !!entry.email;
 
 // Members without an address named in the notice, the others counted.
 const NAMED_MEMBERS_LIMIT = 5;
@@ -48,7 +48,7 @@ export const useGroupMembersPick = ({ name, getRecipients, onRecipientsNamed }: 
         }
         const { members, count } = response.data;
 
-        const people = members.filter(isAddressBookPerson);
+        const people = members.filter(isAddressBookAddressee);
         const addresses = MailHelper.uniqueAddresses(
             people.map((person) => MailHelper.normalizeEmailDomain(person.email))
         );

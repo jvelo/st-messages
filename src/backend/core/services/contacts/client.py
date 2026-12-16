@@ -21,7 +21,10 @@ logger = logging.getLogger(__name__)
 
 API_PATH = "/external_api/v1.0"
 INDIVIDUAL = "individual"
+ORG = "org"
 GROUP = "group"
+# The card kinds of the entries that hold an address of their own.
+CONTACT_KINDS = (INDIVIDUAL, ORG)
 UID_PREFIX = "urn:uuid:"
 # The most members Contacts serves a page.
 MEMBERS_PAGE_SIZE = 200
@@ -90,7 +93,10 @@ def _card_emails(card):
 
 @dataclass(frozen=True)
 class AddressBookEntry:
-    """A card of the address book: a person (``individual``) or a group."""
+    """A card of the address book.
+
+    A person (``individual``), an organization (``org``) or a group.
+    """
 
     id: str
     kind: str
@@ -98,7 +104,8 @@ class AddressBookEntry:
     # The preferred address, the one a group is written to through.
     email: str | None
     members_count: int | None = None
-    is_organization: bool = False
+    # personal: kept by the user. organization: kept by the organization.
+    scope: str = "personal"
     # Every address, the preferred one first.
     emails: tuple[str, ...] = ()
 
@@ -106,7 +113,7 @@ class AddressBookEntry:
     def from_card(cls, card):
         """The entry of a JSContact card, or None for a card of another kind."""
         kind = card.get("kind")
-        if kind not in (INDIVIDUAL, GROUP):
+        if kind not in (*CONTACT_KINDS, GROUP):
             return None
         uid = card["uid"]
         if uid.lower().startswith(UID_PREFIX):
@@ -118,7 +125,7 @@ class AddressBookEntry:
             name=(card.get("name") or {}).get("full") or "",
             email=emails[0] if emails else None,
             members_count=_vendor_property(card, "membersCount"),
-            is_organization=bool(_vendor_property(card, "isOrg")),
+            scope=_vendor_property(card, "scope") or "personal",
             emails=tuple(emails),
         )
 
@@ -282,12 +289,16 @@ class ContactsClient:
             raise ContactsUnavailableError("Contacts answered gibberish") from None
 
     def search(self, query, limit=10):
-        """The people and groups matching *query*, best first."""
+        """The people, organizations and groups matching *query*, best first."""
         _status, data = self._request(
             "GET",
             "/search/",
             "search",
-            params={"q": query, "kind": f"{INDIVIDUAL},{GROUP}", "limit": limit},
+            params={
+                "q": query,
+                "kind": ",".join((*CONTACT_KINDS, GROUP)),
+                "limit": limit,
+            },
         )
         with self._reading("search"):
             return [
@@ -351,11 +362,11 @@ class ContactsClient:
             "GET",
             "/search/",
             "contact lookup",
-            params={"q": email, "kind": INDIVIDUAL, "limit": LOOKUP_LIMIT},
+            params={"q": email, "kind": ",".join(CONTACT_KINDS), "limit": LOOKUP_LIMIT},
         )
         with self._reading("contact lookup"):
             for card in data["results"]:
-                if card.get("kind") != INDIVIDUAL or _is_collected(card):
+                if card.get("kind") not in CONTACT_KINDS or _is_collected(card):
                     continue
                 if any(
                     normalize_address(other) == address for other in _card_emails(card)

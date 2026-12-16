@@ -64,7 +64,7 @@ class AddressBookSearchView(APIView):
         },
     )
     def get(self, request):
-        """People and groups of the user matching ``q``, best first."""
+        """People, organizations and groups of the user matching ``q``, best first."""
         query = request.query_params.get("q", "").strip()[:MAX_QUERY_LENGTH]
         try:
             limit = int(request.query_params.get("limit", DEFAULT_SEARCH_LIMIT))
@@ -109,7 +109,7 @@ class AddressBookGroupMembersView(APIView):
 
 
 class AddressBookContactsView(APIView):
-    """Find or add a person in the address book of the user."""
+    """Find a contact in the address book of the user, or add a person to it."""
 
     permission_classes = [permissions.IsAuthenticated]
 

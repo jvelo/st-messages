@@ -11,7 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Trans, useTranslation } from "react-i18next";
 import { Icon } from "@/features/ui/components/icon";
 import { HIDE_SUGGESTION_CONFIRMED_KEY } from "@/features/config/constants";
-import { AddressBookPerson, isAddressBookPerson, useGroupMembersPick } from "./use-group-members-pick";
+import { AddressBookAddressee, isAddressBookAddressee, useGroupMembersPick } from "./use-group-members-pick";
 import { useAddressBookSuggestions } from "./use-address-book-suggestions";
 
 type RhfContactComboBoxProps = Omit<ComboBoxProps, 'options' | 'onOptionPick'> & {
@@ -97,7 +97,7 @@ const toSuggestion = (contact: { name?: string | null, email: string }): Suggest
  * what Messages does not see, such as their company: every address again.
  * The preferred address comes first.
  */
-const personSuggestions = (person: AddressBookPerson, query: string): Suggestion[] => {
+const personSuggestions = (person: AddressBookAddressee, query: string): Suggestion[] => {
     const matching = person.emails.filter((email) => StringHelper.matchesSearch(query, person.name, email));
     return (matching.length > 0 ? matching : person.emails)
         .map((email) => toSuggestion({ name: person.name, email }));
@@ -175,7 +175,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
     );
 
     const addressBookEntries = addressBook.entries;
-    const addressBookPeople = useMemo(() => addressBookEntries.filter(isAddressBookPerson), [addressBookEntries]);
+    const addressBookPeople = useMemo(() => addressBookEntries.filter(isAddressBookAddressee), [addressBookEntries]);
     const groupsByValue = useMemo(
         () => new Map(
             addressBookEntries
@@ -194,7 +194,7 @@ export const RhfContactComboBox = ({ warning = false, mailbox, onRecipientsNamed
 
     const contactsOptions = useMemo(
         () => {
-            const addressBookSuggestions = addressBookEntries.flatMap((entry): Suggestion[] => isAddressBookPerson(entry) ? personSuggestions(entry, searchQuery) : [{
+            const addressBookSuggestions = addressBookEntries.flatMap((entry): Suggestion[] => isAddressBookAddressee(entry) ? personSuggestions(entry, searchQuery) : [{
                 option: {
                     label: entry.name,
                     value: `${GROUP_OPTION_PREFIX}${entry.id}`,

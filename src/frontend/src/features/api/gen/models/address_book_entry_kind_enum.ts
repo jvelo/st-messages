@@ -8,6 +8,7 @@
 
 /**
  * * `individual` - individual
+ * `org` - org
  * `group` - group
  */
 export type AddressBookEntryKindEnum =
@@ -16,5 +17,6 @@ export type AddressBookEntryKindEnum =
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const AddressBookEntryKindEnum = {
   individual: "individual",
+  org: "org",
   group: "group",
 } as const;

@@ -3709,13 +3709,16 @@ class PushChannelCreateSerializer(PushDeviceRegistrationSerializer):
 
 
 class AddressBookEntrySerializer(serializers.Serializer):
-    """A person or a group of the address book of the user, kept by Contacts."""
+    """A person, an organization or a group of the address book of the user.
+
+    Contacts keeps the address book.
+    """
 
     id = serializers.CharField(read_only=True)
     kind = serializers.ChoiceField(
         choices=enums.AddressBookEntryKindChoices.choices,
         read_only=True,
-        help_text="A person or a group",
+        help_text="A person, an organization or a group",
     )
     name = serializers.CharField(read_only=True)
     email = serializers.CharField(
@@ -3733,9 +3736,10 @@ class AddressBookEntrySerializer(serializers.Serializer):
         allow_null=True,
         help_text="For a group, the members the user sees",
     )
-    is_organization = serializers.BooleanField(
+    scope = serializers.ChoiceField(
+        choices=["personal", "organization"],
         read_only=True,
-        help_text="Kept by the organization rather than by the user",
+        help_text="personal: kept by the user. organization: kept by the organization.",
     )
 
 
